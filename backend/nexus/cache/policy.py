@@ -15,6 +15,11 @@ NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 NEGATION = re.compile(r"\b(not|no|never|without|except|cannot|can't|don't|doesn't|won't|isn't|aren't|nahi|नहीं|मत|बिना)\b", re.I)
 PLACEHOLDER = re.compile(r"\[(?:PHONE|EMAIL|AADHAAR|PAN)_\d+\]")
 MAX_QUERY = 2000
+WORD = re.compile(r"[^\W\d_]+")
+FILLER = frozenset("a an the is are was were be do does did can could should would will may i we you it its this that these those your our of for in on at with about and or if then what which who when where why how "
+                   "there any some please tell me explain describe give show know want need get have has much many ka ki ke hai kya kaise".split())
+DIRECTION = frozenset("from to by than before after over under into between".split())
+SYNONYMS = {"charge": "fee", "cost": "fee", "price": "fee", "shipp": "deliver", "shipment": "deliver", "delivery": "deliver", "broken": "damag", "cancellation": "cancel"}
 
 
 @dataclass
@@ -29,6 +34,27 @@ class CachePlan:
 
 def _sha(*parts) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
+def _stem(w: str) -> str:
+    for end in ("ing", "ies", "es", "ed", "s", "e", "y"):
+        if w.endswith(end) and len(w) - len(end) >= 3:
+            w = w[: -len(end)]
+            break
+    return w
+
+
+_SYN = {_stem(k): v for k, v in SYNONYMS.items()} | SYNONYMS
+
+
+def meaning(q: str) -> str:
+    """The content words of a question. Embeddings rate "open on Sunday" and "closed on Sunday" at 0.94, so an answer is
+    reused only when these words match too. Similar questions may differ in filler, inflection and listed synonyms."""
+    words = WORD.findall(q.casefold())
+    out = [_SYN.get(_stem(w), _stem(w)) for w in words if w not in FILLER and w not in DIRECTION]
+    directed = [w for w in words if w in DIRECTION]
+    # Order carries meaning once there are three content words or a direction: "from Delhi to Mumbai" is not the reverse.
+    return " ".join(sorted(out) if len(out) <= 2 and not directed else out + ["~", *directed])
 
 
 def plan(team_id, enabled: bool, r: NRequest, *, pii: int, prompt: tuple | None, model_key: str, opt_out: bool, chaos: bool, traffic: str) -> CachePlan:
@@ -64,10 +90,10 @@ def plan(team_id, enabled: bool, r: NRequest, *, pii: int, prompt: tuple | None,
         return no("high-temperature sampling")
     context = [(m.role, m.text) for m in r.messages[:-1]]
     scope = _sha(str(team_id), prompt, context, model_key, r.temperature, r.top_p, r.seed, r.stop, r.max_tokens, r.json_mode, r.json_schema, r.reasoning_effort)
-    # Numbers and negations change the meaning while barely moving the embedding, so they must match exactly.
-    guard = "|".join(sorted(NUMBER.findall(q))) + "#" + "|".join(sorted(w.lower() for w in NEGATION.findall(q)))
+    # Numbers and negations change the meaning while barely moving the embedding, so they must match exactly. So must the content words.
+    guard = "|".join(sorted(NUMBER.findall(q))) + "#" + "|".join(sorted(w.lower() for w in NEGATION.findall(q))) + "#" + _sha(meaning(q))[:32]
     strategy = "semantic" if all(m.role == "system" for m in r.messages[:-1]) else "exact"  # follow-up questions depend on context: exact only
-    return CachePlan(strategy, "eligible", q, scope, _sha(q.casefold().rstrip(" ?.!")), guard[:200])
+    return CachePlan(strategy, "eligible", q, scope, _sha(q.casefold().rstrip(" ?.!")), guard if len(guard) <= 200 else _sha(guard))
 
 
 def storable(text: str, finish: str, calls: list) -> bool:

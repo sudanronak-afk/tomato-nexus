@@ -143,3 +143,25 @@ def test_refund_rules():
     assert eligibility(**{**base, "delivered_days_ago": 11, "condition": "damaged"}) == (True, "damaged_item")
     assert eligibility(**{**base, "already_refunded": True}) == (False, "already_refunded")
     assert refund_amount(unit_price=Decimal(4999), returned_quantity=1, restocking_fee_pct=10, damaged=False)["refund_inr"] == Decimal("4499.10")
+
+
+SAME_MEANING = [("How do I reset a password?", "How can a password be reset?"), ("What is a semantic cache?", "Explain semantic cache"), ("What is the policy on returns?", "What is the return policy?"),
+                ("What is the cancellation fee?", "How much is the cancellation charge?"), ("Which payment methods are accepted?", "What payment methods do you accept?"), ("How long does shipping take?", "How long does delivery take?")]
+OTHER_MEANING = [("Is the store open on Sunday?", "Is the store closed on Sunday?"), ("Is the store open on Sunday?", "Is the store open on Monday?"), ("What is the minimum order value?", "What is the maximum order value?"), ("Can a restaurant cancel an order?", "Can a customer cancel an order?"),
+                 ("Can a restaurant refund a customer?", "Can a customer refund a restaurant?"), ("How do I travel from Delhi to Mumbai?", "How do I travel from Mumbai to Delhi?"), ("What is the refund policy?", "What is the refund policy for groceries?"), ("Is the food vegetarian?", "Is the food vegan?")]
+
+
+def test_cache_compares_content_words_not_only_similarity():
+    from nexus.cache.policy import meaning
+
+    assert all(meaning(a) == meaning(b) for a, b in SAME_MEANING)
+    assert all(meaning(a) != meaning(b) for a, b in OTHER_MEANING)
+
+
+async def test_paraphrases_clear_the_similarity_threshold():
+    from nexus.config import get_settings
+    from nexus.embeddings import get_embedder
+
+    e = get_embedder()
+    hits = [float(await e.embed(a) @ await e.embed(b)) >= get_settings().cache_default_threshold for a, b in SAME_MEANING]
+    assert sum(hits) >= 5  # the shipping pair scores lower, and a miss is safe

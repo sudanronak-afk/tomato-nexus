@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import text
 
-from ..db import session
+from ..db import autocommit, session
 from ..embeddings import get_embedder, pg_vector
 from .policy import CachePlan
 
@@ -34,18 +34,18 @@ _NEAR = text(f"SELECT {_COLS}, 1 - (embedding <=> CAST(:v AS vector)) AS sim FRO
 
 async def lookup(team_id, plan: CachePlan, threshold: float) -> tuple[Hit | None, float | None]:
     """Returns the hit, plus the best similarity seen so near misses can be inspected."""
-    async with session() as db:
+    async with autocommit() as db:
         r = (await db.execute(_EXACT, {"t": team_id, "s": plan.scope_hash, "q": plan.query_hash})).first()
         if r is None and plan.strategy == "semantic":
-            some = (await db.execute(text("SELECT 1 FROM cache_entries WHERE team_id = :t AND scope_hash = :s LIMIT 1"), {"t": team_id, "s": plan.scope_hash})).first()
+            some = (await db.execute(text("SELECT 1 FROM cache_entries WHERE team_id = :t AND scope_hash = :s AND guard = :g AND expires_at > now() LIMIT 1"), {"t": team_id, "s": plan.scope_hash, "g": plan.guard})).first()
         else:
             some = None
     if r is not None:
         return Hit(r.id, "exact", 1.0, r.response, r.provider, r.model, r.input_tokens, r.output_tokens, r.cost_inr), 1.0
     if some is None:
-        return None, None  # nothing to compare with: skip the embedding cost
+        return None, None  # no question with the same content words: skip the embedding cost
     v = await get_embedder().embed(plan.query)
-    async with session() as db:
+    async with autocommit() as db:
         r = (await db.execute(_NEAR, {"t": team_id, "s": plan.scope_hash, "g": plan.guard, "v": pg_vector(v)})).first()
     if r is None:
         return None, None

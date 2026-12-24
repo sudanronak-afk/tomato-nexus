@@ -23,6 +23,11 @@ def session() -> AsyncSession:
     return _maker()
 
 
+def autocommit() -> AsyncSession:
+    """For single-statement work on the request path: saves the BEGIN and COMMIT round trips."""
+    return AsyncSession(engine().execution_options(isolation_level="AUTOCOMMIT"), expire_on_commit=False)
+
+
 async def get_db() -> AsyncIterator[AsyncSession]:
     async with session() as s:
         yield s

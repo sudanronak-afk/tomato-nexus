@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from sqlalchemy import text
 
-from ..db import session
+from ..db import autocommit
 from ..finops.pricing import PriceBook, load_price_book
 from ..redis_client import redis
 from ..security import hash_key
@@ -88,7 +88,7 @@ class State:
         h = hash_key(api_key)
 
         async def load():
-            async with session() as db:
+            async with autocommit() as db:
                 r = (await db.execute(text(
                     "SELECT k.id AS key_id, k.rpm_limit AS key_rpm, t.* FROM api_keys k JOIN teams t ON t.id = k.team_id "
                     "WHERE k.key_hash = :h AND k.revoked_at IS NULL AND t.status = 'active'"), {"h": h})).mappings().first()
@@ -101,7 +101,7 @@ class State:
 
     async def models(self) -> list[dict]:
         async def load():
-            async with session() as db:
+            async with autocommit() as db:
                 rows = (await db.execute(text("SELECT * FROM provider_models ORDER BY id"))).mappings().all()
             return [dict(r) for r in rows]
 
@@ -109,14 +109,14 @@ class State:
 
     async def prices(self) -> PriceBook:
         async def load():
-            async with session() as db:
+            async with autocommit() as db:
                 return await load_price_book(db)
 
         return await self._get(("prices",), load)
 
     async def experiments(self) -> list[dict]:
         async def load():
-            async with session() as db:
+            async with autocommit() as db:
                 rows = (await db.execute(text("SELECT * FROM experiments WHERE status = 'running' ORDER BY created_at DESC"))).mappings().all()
             return [dict(r) for r in rows]
 
@@ -126,7 +126,7 @@ class State:
         """Active version, or an explicit version for evaluation traffic. Restricted prompts need a grant."""
 
         async def load():
-            async with session() as db:
+            async with autocommit() as db:
                 r = (await db.execute(text(
                     "SELECT p.name, v.version, v.content, v.variables FROM prompts p JOIN prompt_versions v ON v.prompt_id = p.id "
                     "WHERE p.name = :n AND (CASE WHEN CAST(:v AS int) IS NULL THEN v.status = 'active' ELSE v.version = CAST(:v AS int) END) "

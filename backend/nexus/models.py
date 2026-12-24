@@ -266,7 +266,7 @@ class CacheEntry(Base):
     hits: Mapped[int] = mapped_column(server_default="0")
     created_at: Mapped[datetime] = now()
     expires_at: Mapped[datetime]
-    __table_args__ = (UniqueConstraint("team_id", "scope_hash", "query_hash"), Index("ix_cache_expiry", "expires_at"))
+    __table_args__ = (UniqueConstraint("team_id", "scope_hash", "query_hash"), Index("ix_cache_expiry", "expires_at"), Index("ix_cache_guard", "team_id", "scope_hash", "guard"))
 
 
 # --- prompts and evaluation ----------------------------------------------------------------------

@@ -1,0 +1,88 @@
+{
+ "started_at": "2026-12-24T09:37:04.671809+00:00",
+ "note": "50 concurrent streams; gateway, simulated providers, PostgreSQL, Redis, worker and load generator share the same 4 cores",
+ "providers": "simulated",
+ "simulated_first_token_s": "0.4",
+ "simulated_token_gap_s": "0.03",
+ "hardware": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 4,
+  "memory_gb": 15.7
+ },
+ "region": "development container, all services on one machine",
+ "gateway_workers": 3,
+ "concurrency": 50,
+ "seconds": 40,
+ "think_s": 0.0,
+ "mix": {
+  "chat": 0.6,
+  "pii": 0.15,
+  "faq": 0.1,
+  "tools": 0.1,
+  "schema": 0.05
+ },
+ "requests": 3112,
+ "requests_per_second": 77.8,
+ "status": {
+  "200": 3112
+ },
+ "error_rate": 0.0,
+ "client_ttft_ms": {
+  "p50": 419.32,
+  "p95": 461.23
+ },
+ "client_total_ms": {
+  "p50": 756.43,
+  "p95": 806.3
+ },
+ "gateway_overhead_ms": {
+  "samples": 3112,
+  "mean": 17.35,
+  "p50": 12.89,
+  "p95": 41.69,
+  "p99": 77.82
+ },
+ "stages_ms": {
+  "authentication": {
+   "p50": 0.65,
+   "p95": 3.13
+  },
+  "budget_reservation": {
+   "p50": 2.64,
+   "p95": 9.39
+  },
+  "cache_lookup": {
+   "p50": 3.56,
+   "p95": 12.64
+  },
+  "pii_redaction": {
+   "p50": 0.05,
+   "p95": 0.11
+  },
+  "prompt_resolution": {
+   "p50": 0.02,
+   "p95": 0.09
+  },
+  "rate_limit": {
+   "p50": 0.62,
+   "p95": 3.31
+  },
+  "routing": {
+   "p50": 3.78,
+   "p95": 15.84
+  },
+  "schema_validation": {
+   "p50": 0.17,
+   "p95": 0.26
+  },
+  "trace_enqueue": {
+   "p50": 0.0,
+   "p95": 0.0
+  },
+  "usage_reconciliation": {
+   "p50": 3.05,
+   "p95": 10.51
+  }
+ },
+ "cache_hits": 326
+}
