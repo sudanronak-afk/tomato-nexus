@@ -36,6 +36,19 @@ The target was p95 below 50 ms, and this run met it. The client saw its first to
 
 Raw data: [2026-12-24-dev-50-streams.json](benchmarks/2026-12-24-dev-50-streams.json)
 
+## The free no-card deployment
+
+This test ran the single container from `deploy/free` with its real limits, 0.1 CPU and 512 MB, on the same machine. **It misses the target at 50 streams.**
+
+| Clients | Duration | Requests | Errors | p50 | p95 |
+|---|---|---|---|---|---|
+| 1, with a 1-second pause | 20 s | 11 | 0 | 11.6 ms | 78.3 ms |
+| 50 | 30 s | 120 | 0 | 5,495 ms | 16,396 ms |
+
+One user gets quick answers. Fifty at once wait several seconds, although no request failed. With only 11 requests, the p95 of the first row is simply the slowest one. The 0.1 CPU figure comes from a third-party comparison, because Render's own pages do not state it.
+
+Raw data: [1 client](benchmarks/2026-12-24-free-1-stream.json), [50 clients](benchmarks/2026-12-24-free-50-streams.json)
+
 ## Runs that missed the target
 
 These shorter runs led to the current design.

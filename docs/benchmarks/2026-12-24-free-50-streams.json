@@ -1,0 +1,88 @@
+{
+ "started_at": "2026-12-24T10:14:20.293925+00:00",
+ "note": "",
+ "providers": "simulated",
+ "simulated_first_token_s": "0.4",
+ "simulated_token_gap_s": "0.03",
+ "hardware": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 4,
+  "memory_gb": 15.7
+ },
+ "region": "development container limited to 0.1 CPU and 512 MB",
+ "gateway_workers": 1,
+ "concurrency": 50,
+ "seconds": 30,
+ "think_s": 0.0,
+ "mix": {
+  "chat": 0.6,
+  "pii": 0.15,
+  "faq": 0.1,
+  "tools": 0.1,
+  "schema": 0.05
+ },
+ "requests": 120,
+ "requests_per_second": 4.0,
+ "status": {
+  "200": 120
+ },
+ "error_rate": 0.0,
+ "client_ttft_ms": {
+  "p50": 6900.44,
+  "p95": 17694.05
+ },
+ "client_total_ms": {
+  "p50": 10096.46,
+  "p95": 21801.65
+ },
+ "gateway_overhead_ms": {
+  "samples": 120,
+  "mean": 6657.78,
+  "p50": 5494.55,
+  "p95": 16395.66,
+  "p99": 20200.29
+ },
+ "stages_ms": {
+  "authentication": {
+   "p50": 104.55,
+   "p95": 896.26
+  },
+  "budget_reservation": {
+   "p50": 901.52,
+   "p95": 7797.32
+  },
+  "cache_lookup": {
+   "p50": 1002.86,
+   "p95": 3005.95
+  },
+  "pii_redaction": {
+   "p50": 0.07,
+   "p95": 0.13
+  },
+  "prompt_resolution": {
+   "p50": 0.03,
+   "p95": 0.81
+  },
+  "rate_limit": {
+   "p50": 102.94,
+   "p95": 293.34
+  },
+  "routing": {
+   "p50": 1302.77,
+   "p95": 7499.76
+  },
+  "schema_validation": {
+   "p50": 0.26,
+   "p95": 0.3
+  },
+  "trace_enqueue": {
+   "p50": 0.0,
+   "p95": 0.0
+  },
+  "usage_reconciliation": {
+   "p50": 1495.28,
+   "p95": 7900.31
+  }
+ },
+ "cache_hits": 7
+}

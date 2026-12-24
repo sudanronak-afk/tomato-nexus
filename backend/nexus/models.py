@@ -407,6 +407,12 @@ class ShadowResult(Base):
 
 
 # --- refund agent (mock commerce data) -----------------------------------------------------------
+class PlatformMeta(Base):
+    __tablename__ = "platform_meta"
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+
+
 class Order(Base):
     __tablename__ = "orders"
     id: Mapped[str] = mapped_column(String(20), primary_key=True)

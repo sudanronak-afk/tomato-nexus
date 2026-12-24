@@ -173,3 +173,23 @@ def test_a_lost_database_is_a_retryable_error():
 
     assert (failure(ConnectionRefusedError()).status, failure(ConnectionRefusedError()).code) == (503, "ledger_unavailable")
     assert failure(ValueError()).status == 500
+
+
+def test_hosted_database_addresses_are_accepted_as_shown():
+    from nexus.config import Settings
+
+    s = Settings(database_url="postgresql://u:p%40x@ep-a-b-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require")
+    assert s.database_url == "postgresql+asyncpg://u:p%40x@ep-a-b.ap-southeast-1.aws.neon.tech/neondb?ssl=require"
+    assert Settings(database_url="postgresql+asyncpg://a:b@c/d").database_url == "postgresql+asyncpg://a:b@c/d"
+
+
+async def test_background_jobs_leave_a_sleeping_database_alone(monkeypatch):
+    from nexus.tracing import worker
+
+    w = worker.Worker()
+    w.last_activity -= worker.QUIET_AFTER_S + 1
+    assert not w.quiet()  # a normal deployment always works
+    monkeypatch.setattr(w.s, "allow_db_sleep", True)
+    assert w.quiet()
+    w.touch()
+    assert not w.quiet()

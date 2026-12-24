@@ -1,8 +1,41 @@
 # Deployment runbook
 
+| | Free, no payment card | One server |
+|---|---|---|
+| Where | [Render](https://render.com) web service and [Neon](https://neon.com) database | Any Linux machine with Docker |
+| Always on | No. Sleeps after 15 idle minutes and needs about a minute to wake | Yes |
+| 50 streams under 50 ms overhead | No | Yes, with 4 cores |
+| Files | `render.yaml`, `deploy/free/` | `compose.yaml`, `deploy/` |
+
+## Free, without a payment card
+
+1. Sign up at [Neon](https://console.neon.tech/signup). Create a project in the Singapore region with PostgreSQL 16 or newer. Set the largest compute size to 0.25 CU, so the monthly allowance lasts longer.
+2. Choose **Connect** and copy the connection string.
+3. Sign up at [Render](https://dashboard.render.com/register) with GitHub.
+4. Open `https://render.com/deploy?repo=<repository address>`. Fill in `DATABASE_URL`, `GEMINI_API_KEY` and `GROQ_API_KEY`. Render generates every other secret.
+5. When the deploy is finished, run `python3 scripts/smoke.py https://<name>.onrender.com`.
+
+The administrator password is under **Environment** in Render, as `ADMIN_PASSWORD`. Each push to `main` deploys again. A release that does not become healthy never replaces the running one.
+
+All services run in one process here (`nexus/allinone.py`) with a private Redis. They still call each other over HTTP, so the agent goes through the gateway.
+
+| Limit | Effect |
+|---|---|
+| Render: sleeps after 15 minutes without visitors | The next visitor waits. We measured 30 seconds to start at 0.1 CPU, and Render says about a minute. Open the site shortly before a demonstration |
+| Render: 750 running hours a month for the whole workspace | Shared with any other free service there. All of them stop when it is used up |
+| Render: 512 MB of memory and a small share of a CPU | Memory peaks near 175 MB. Speed is the limit: see [benchmarks](benchmark-results.md) |
+| Neon: 100 compute hours a month, or 400 hours at 0.25 CU | The database sleeps after 5 idle minutes. Background jobs stop 3 minutes after the last request so that it can. If the allowance runs out, the platform answers 503 until the next month |
+| Neon: 1 GB of storage | Far more than 45 days of demo traffic |
+| Redis is inside the container | Rate limits and circuit states start again after a restart. Queued traces are stored before a normal stop, but a crash can lose the last few |
+| No nightly backup | Neon can restore the last 6 hours. For a copy, run `pg_dump "<connection string>" -Fc -f nexus.dump` |
+
+We do not ping the service to keep it awake. Render staff have said this goes against the spirit of the free plan, and it would use up the shared hours.
+
+## One server
+
 Everything runs on one Linux machine with Docker Compose. Use at least 2 cores and 4 GB of memory, and 4 cores to repeat the benchmark.
 
-## First installation
+### First installation
 
 1. Create an Ubuntu 24.04 machine. Open ports 80 and 443 to everyone, and port 22 for SSH.
 2. Point a host name at its address. A free one from [DuckDNS](https://www.duckdns.org) works.
@@ -23,7 +56,7 @@ Deploy builds the images, copies them to the server, backs up the database, runs
 
 The administrator password is generated on the server: `grep ADMIN_ ~/tomato-nexus/.env`.
 
-## What runs without you
+### What runs without you
 
 | Task | How |
 |---|---|
@@ -33,9 +66,9 @@ The administrator password is generated on the server: `grep ADMIN_ ~/tomato-nex
 | Database backup | Every night at 02:30 India time, kept for 7 days in `backups/` |
 | Trace clean-up | Worker removes traces older than 45 days |
 | Log size | At most 30 MB for each service |
-| Outage alert | The **Uptime** workflow checks every 30 minutes. GitHub emails the owner when it fails |
+| Outage alert | The **Uptime** workflow checks every 6 hours. GitHub emails the owner when it fails |
 
-## Common tasks
+### Common tasks
 
 ```bash
 docker compose ps                                        # status

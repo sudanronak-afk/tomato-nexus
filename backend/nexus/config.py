@@ -1,7 +1,8 @@
 """Environment-driven settings shared by every service."""
 from functools import lru_cache
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,24 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://nexus:nexus@localhost:5432/nexus"
     redis_url: str = "redis://localhost:6379/0"
     db_pool_size: int = 15
+    # For databases that suspend when idle and have a monthly compute allowance, such as Neon's free plan.
+    # Background jobs then stay quiet without traffic, and connections are checked before use.
+    allow_db_sleep: bool = False
+
+    @field_validator("database_url")
+    @classmethod
+    def _asyncpg_url(cls, v: str) -> str:
+        """Accepts the address exactly as a hosted PostgreSQL shows it."""
+        u = urlsplit(v.strip().replace("postgres://", "postgresql://", 1))
+        if u.scheme == "postgresql+asyncpg":
+            return v
+        opts = dict(parse_qsl(u.query))
+        if mode := opts.pop("sslmode", None):
+            opts["ssl"] = mode
+        opts.pop("channel_binding", None)
+        # A transaction pooler breaks asyncpg's prepared statements, and this service keeps its own pool.
+        host = u.netloc.replace("-pooler.", ".", 1)
+        return f"postgresql+asyncpg://{host}{u.path}" + (f"?{urlencode(opts)}" if opts else "")
 
     # Secrets. The process refuses to start in production with development values.
     environment: str = "development"

@@ -12,6 +12,8 @@
 | PostgreSQL | Teams, ledger, prompts, traces, cache vectors | The gateway answers 503, because it cannot check a budget |
 | Redis | Rate limits, circuit states, live metrics, trace stream | Limits and circuits become local to each process, and traces are dropped and counted |
 
+The free deployment runs all of them in one process, `nexus/allinone.py`, because its host allows one small container.
+
 All Python services share one package, `backend/nexus`, and one image. This keeps a clear split of responsibilities without duplicating models or releases.
 
 ## A request
@@ -86,7 +88,7 @@ The gateway never waits. Delivery is **at most once** up to Redis and **at least
 | Tenants | `teams`, `api_keys`, `audit_log` |
 | Providers | `provider_models`, `model_prices`, `fx_rates`, `health_events` |
 | Money | `budget_periods`, `reservations`, `ledger` |
-| Operations | `traces`, `dead_letters`, `cache_entries` |
+| Operations | `traces`, `dead_letters`, `cache_entries`, `platform_meta` |
 | Prompts | `prompts`, `prompt_versions`, `prompt_activations`, `prompt_permissions` |
 | Quality | `datasets`, `dataset_versions`, `eval_runs`, `eval_results`, `experiments`, `shadow_results` |
 | Refund agent | `orders`, `refund_policies`, `agent_sessions`, `agent_messages`, `refund_confirmations`, `refunds` |

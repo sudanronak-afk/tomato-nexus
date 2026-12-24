@@ -12,7 +12,7 @@ def engine() -> AsyncEngine:
     global _engine, _maker
     if _engine is None:
         s = get_settings()
-        _engine = create_async_engine(s.database_url, pool_size=s.db_pool_size, max_overflow=10, pool_pre_ping=False, pool_recycle=1800)
+        _engine = create_async_engine(s.database_url, pool_size=s.db_pool_size, max_overflow=10, pool_pre_ping=s.allow_db_sleep, pool_recycle=240 if s.allow_db_sleep else 1800)
         _maker = async_sessionmaker(_engine, expire_on_commit=False)
     return _engine
 

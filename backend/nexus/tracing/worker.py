@@ -5,6 +5,7 @@ import logging
 import os
 import signal
 import socket
+import time
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -25,6 +26,7 @@ from ..redis_client import redis
 
 log = logging.getLogger("nexus.worker")
 GROUP, MAX_DELIVERIES = "workers", 5
+QUIET_AFTER_S = 180
 TRACE_COLS = ("request_id parent_id team_id api_key_id traffic requested_model provider model routing_policy stream status error_code input_tokens output_tokens usage_source cost_inr latency_ms overhead_ms "
               "ttft_ms cache fallback_used chaos_injected chaos_target pii_count pii_types guardrail schema_result prompt_name prompt_version experiment_id variant simulated spans decision attempts created_at").split()
 JSON_COLS = {"pii_types", "spans", "decision", "attempts"}
@@ -94,6 +96,14 @@ class Worker:
         self.client = httpx.AsyncClient()
         self.slow = asyncio.Semaphore(2)
         self.tasks: set[asyncio.Task] = set()
+        self.last_activity = time.monotonic()
+
+    def touch(self) -> None:
+        self.last_activity = time.monotonic()
+
+    def quiet(self) -> bool:
+        """True when a database that suspends itself should be left asleep."""
+        return self.s.allow_db_sleep and time.monotonic() - self.last_activity > QUIET_AFTER_S
 
     async def ensure_group(self) -> None:
         try:
@@ -103,6 +113,7 @@ class Worker:
                 raise
 
     async def process(self, mid: str, f: dict, deliveries: int = 1) -> None:
+        self.touch()
         try:
             await handle(f["kind"], json.loads(f["data"]), self.client)
         except (OSError, httpx.HTTPError) as e:
@@ -152,7 +163,7 @@ class Worker:
         n = 0
         while not self.stop.is_set():
             for job, every in ((self.reclaim, 1), (sweep_expired, 1), (evict, 5), (self.retention, 60), (self.heartbeat, 1)):
-                if n % every == 0:
+                if n % every == 0 and (job == self.heartbeat or not self.quiet()):
                     try:
                         await job()
                     except Exception as e:  # noqa: BLE001
@@ -173,13 +184,30 @@ class Worker:
 
     async def evals(self) -> None:
         while not self.stop.is_set():
+            if self.quiet():
+                await self.sleep(3)
+                continue
             try:
                 worked = await runner.run_once(self.client)
             except Exception as e:  # noqa: BLE001
                 log.warning("evaluation loop: %s", type(e).__name__)
                 worked = False
-            if not worked:
+            if worked:
+                self.touch()
+            else:
                 await self.sleep(3)
+
+    async def drain(self, timeout: float) -> None:
+        """Waits until every queued event is stored. Needed when Redis itself will not survive the shutdown."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            try:
+                g = next((x for x in await redis().xinfo_groups(self.s.trace_stream) if x["name"] == GROUP), None)
+                if g is None or not (g["lag"] or g["pending"]):
+                    return
+            except Exception:  # noqa: BLE001
+                return
+            await asyncio.sleep(0.1)
 
     async def sleep(self, s: float) -> None:
         try:
@@ -187,10 +215,11 @@ class Worker:
         except TimeoutError:
             pass
 
-    async def run(self) -> None:
-        loop = asyncio.get_running_loop()
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            loop.add_signal_handler(sig, self.stop.set)
+    async def run(self, own_process: bool = True) -> None:
+        if own_process:
+            loop = asyncio.get_running_loop()
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                loop.add_signal_handler(sig, self.stop.set)
         log.info("worker %s started", self.name)
         tasks = [asyncio.create_task(t) for t in (self.consume(), self.housekeeping(), self.evals())]
         await self.stop.wait()

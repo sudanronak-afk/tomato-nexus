@@ -65,7 +65,8 @@ async def main() -> None:
         sys.exit("Providers are real. Point GEMINI_BASE_URL and GROQ_BASE_URL at scripts/fake_upstream.py, or pass --live.")
     control = os.getenv("CONTROL_URL", "http://127.0.0.1:8001")
     async with httpx.AsyncClient(base_url=control + "/api/admin", headers={"X-Requested-With": "nexus"}, trust_env=False) as c:
-        (await c.post("/login", json={"email": s.admin_email, "password": s.admin_password})).raise_for_status()
+        r = (await c.post("/login", json={"email": s.admin_email, "password": s.admin_password})).raise_for_status()
+        c.headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in r.cookies.items())  # the cookie is HTTPS-only in production
         t = await c.post("/teams", json={"name": f"Load test {datetime.now(UTC):%H:%M:%S}", "rpm_limit": 100_000, "monthly_budget_inr": 100_000})
         t.raise_for_status()
         team, key = t.json()["id"], t.json()["api_key"]

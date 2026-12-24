@@ -1,0 +1,84 @@
+{
+ "started_at": "2026-12-24T10:13:51.002571+00:00",
+ "note": "",
+ "providers": "simulated",
+ "simulated_first_token_s": "0.4",
+ "simulated_token_gap_s": "0.03",
+ "hardware": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 4,
+  "memory_gb": 15.7
+ },
+ "region": "development container limited to 0.1 CPU and 512 MB",
+ "gateway_workers": 1,
+ "concurrency": 1,
+ "seconds": 20,
+ "think_s": 1.0,
+ "mix": {
+  "chat": 0.6,
+  "pii": 0.15,
+  "faq": 0.1,
+  "tools": 0.1,
+  "schema": 0.05
+ },
+ "requests": 11,
+ "requests_per_second": 0.6,
+ "status": {
+  "200": 11
+ },
+ "error_rate": 0.0,
+ "client_ttft_ms": {
+  "p50": 419.94,
+  "p95": 487.49
+ },
+ "client_total_ms": {
+  "p50": 761.86,
+  "p95": 829.69
+ },
+ "gateway_overhead_ms": {
+  "samples": 11,
+  "mean": 24.63,
+  "p50": 11.57,
+  "p95": 78.25,
+  "p99": 78.25
+ },
+ "stages_ms": {
+  "authentication": {
+   "p50": 0.64,
+   "p95": 0.92
+  },
+  "budget_reservation": {
+   "p50": 2.64,
+   "p95": 69.02
+  },
+  "cache_lookup": {
+   "p50": 3.39,
+   "p95": 4.61
+  },
+  "pii_redaction": {
+   "p50": 0.09,
+   "p95": 0.13
+  },
+  "prompt_resolution": {
+   "p50": 0.03,
+   "p95": 0.05
+  },
+  "rate_limit": {
+   "p50": 0.48,
+   "p95": 0.72
+  },
+  "routing": {
+   "p50": 2.65,
+   "p95": 3.99
+  },
+  "trace_enqueue": {
+   "p50": 0.0,
+   "p95": 0.0
+  },
+  "usage_reconciliation": {
+   "p50": 4.31,
+   "p95": 5.64
+  }
+ },
+ "cache_hits": 0
+}

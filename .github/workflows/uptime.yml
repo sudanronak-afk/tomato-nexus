@@ -1,7 +1,8 @@
 name: Uptime
 # A failed run sends GitHub's normal failure email to the repository owner. Does nothing until SITE_ADDRESS is set.
+# It runs four times a day only: on a free host each visit wakes the service, and it is meant to sleep when nobody uses it.
 on:
-  schedule: [{ cron: "*/30 * * * *" }]
+  schedule: [{ cron: "17 */6 * * *" }]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
@@ -12,5 +13,5 @@ jobs:
     steps:
       - run: |
           for path in /health /api/admin/health /api/agent/health /; do
-            curl -fsS --retry 4 --retry-delay 15 --retry-all-errors -m 20 -o /dev/null "https://${{ vars.SITE_ADDRESS }}$path" && echo "ok $path"
+            curl -fsS --retry 6 --retry-delay 15 --retry-all-errors -m 20 -o /dev/null "https://${{ vars.SITE_ADDRESS }}$path" && echo "ok $path"
           done

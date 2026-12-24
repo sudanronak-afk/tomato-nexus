@@ -16,7 +16,7 @@ Not covered: names, postal addresses, other identity documents and text inside i
 
 - Team keys are random, shown once, and stored only as an HMAC-SHA256 hash with a secret pepper. They can be revoked.
 - Every query for team data filters by the team that owns the key. Cache entries and prompts are also limited by team.
-- Provider keys come from the environment. They are sent in request headers, never in URLs, and appear in no response, log or trace. The agent and worker containers do not receive them.
+- Provider keys come from the environment. They are sent in request headers, never in URLs, and appear in no response, log or trace. In the Compose deployment, the agent and worker containers do not receive them. In the free single-container deployment they share a process, so there the separation is only in the code.
 - Administrator sessions use an httpOnly, SameSite=strict cookie. Repeated failed sign-ins are throttled. Changes are written to an audit log.
 - In production, services refuse to start with development secrets.
 

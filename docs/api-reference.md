@@ -1,6 +1,6 @@
 # API reference
 
-FastAPI also serves an interactive reference for the gateway at `/docs`.
+The gateway publishes its OpenAPI description at `/v1/openapi.json`.
 
 ## POST /v1/chat/completions
 

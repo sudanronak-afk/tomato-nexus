@@ -1,0 +1,26 @@
+# Free deployment without a payment card: one Render web service and a free Neon database.
+# Open https://render.com/deploy?repo=<this repository> and fill in the three values marked "sync: false".
+services:
+  - type: web
+    name: tomato-nexus
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/free/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - { key: DATABASE_URL, sync: false }   # the connection string that Neon shows
+      - { key: GEMINI_API_KEY, sync: false } # from a Google project without billing
+      - { key: GROQ_API_KEY, sync: false }
+      - { key: KEY_PEPPER, generateValue: true }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: INTERNAL_API_KEY, generateValue: true }
+      - { key: DEMO_API_KEY, generateValue: true }
+      - { key: MCP_TOKEN, generateValue: true }
+      - { key: ADMIN_PASSWORD, generateValue: true }
+      - { key: ADMIN_EMAIL, value: admin@tomato.local }
+      - { key: TOMATO_EVAL_HOOKS_ENABLED, value: "true" }
+      - { key: PUBLIC_DEMO_ENABLED, value: "true" }
+      - { key: CLIENT_IP_HEADER, value: cf-connecting-ip } # set by Render's proxy, so callers cannot choose it

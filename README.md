@@ -156,6 +156,7 @@ The suite starts the real services as separate processes and calls them over HTT
 ## Limits and next steps
 
 - Free provider quotas are small, about 100 requests a day for each Groq model. The gateway handles 50 streams at once, but the free providers will not.
+- The free no-card deployment sleeps when idle and is not fast enough for 50 streams at once. [Deployment](docs/deployment.md) lists its limits.
 - The Compose deployment runs on one machine. If that machine stops, the service stops.
 - PII detection covers four identifier types in English, Hindi and Hinglish. It does not find names or postal addresses.
 - The cache's word check misses some true paraphrases. A miss costs a little money, while a wrong answer costs trust.
