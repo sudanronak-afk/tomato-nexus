@@ -65,6 +65,8 @@ async def fail(mode: str):
         return JSONResponse({"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "quota"}}, 429, headers={"retry-after": "2"})
     if mode == "400":
         return JSONResponse({"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "bad"}}, 400)
+    if mode == "badkey":
+        return JSONResponse({"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "API key not valid.", "details": [{"reason": "API_KEY_INVALID"}]}}, 400)
     if mode == "503":
         return JSONResponse({"error": {"code": 503, "status": "UNAVAILABLE", "message": "down"}}, 503)
     if mode == "hang":

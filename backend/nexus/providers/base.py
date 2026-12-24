@@ -43,7 +43,7 @@ def classify(resp: httpx.Response, body: bytes = b"") -> ProviderError:
     s = resp.status_code
     if s == 429:
         return ProviderError("rate_limit", s, retry_after, code)
-    if s in (401, 403):
+    if s in (401, 403) or b"API_KEY_INVALID" in body:  # Google answers a wrong key with 400
         return ProviderError("auth", s, None, code)
     if s >= 500 or s in (408, 409):
         return ProviderError("server", s, retry_after, code)

@@ -403,7 +403,7 @@ class Gateway:
 
     async def _failover(self, ctx: Ctx, chain: list[dict], call):
         """Runs `call(entry, timeout)` against each model in turn. Client errors are not retried on the same model."""
-        last: ProviderError | None = None
+        kinds: set[str] = set()  # the caller is blamed only when every provider called says the request is invalid
         first = (ctx.decision.pinned if ctx.decision else None) or chain[0]["id"]
         for r in chain:
             for attempt in range(self.s.max_attempts_per_model):
@@ -425,7 +425,7 @@ class Gateway:
                     ctx.provider_ms += ms
                     ctx.add_span(f"provider:{r['provider']}", t, end)
                     ctx.attempts.append({"provider": r["provider"], "model": r["model"], "outcome": e.kind, "status": e.status, "code": e.detail, "ms": round(ms, 1)})
-                    last = e
+                    kinds.add(e.kind)
                     if e.counts_against_health:
                         await self._observe(r, False, ms, str(e))
                     else:
@@ -445,9 +445,9 @@ class Gateway:
                 ctx.simulated = self.s.simulated_upstreams.get(r["provider"], False)
                 ctx.fallback = ctx.fallback or r["id"] != first
                 return r, out, t
-        if last and last.kind == "bad_request":
+        if kinds == {"bad_request"}:
             raise bad_request("Every eligible provider rejected this request as invalid.", "provider_rejected_request")
-        if last and last.kind == "rate_limit":
+        if kinds == {"rate_limit"}:
             raise unavailable("Every eligible provider is rate limited. Try again shortly.", "provider_quota_exhausted")
         raise unavailable("Every eligible provider failed for this request.", "all_providers_failed")
 

@@ -1,0 +1,21 @@
+name: Live provider check
+# Starts the whole stack with the real Gemini and Groq keys and sends about 8 small requests. Run by hand: the free quota is small.
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create settings
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          test -n "$GEMINI_API_KEY" && test -n "$GROQ_API_KEY" || { echo "::error::Add GEMINI_API_KEY and GROQ_API_KEY as repository secrets first."; exit 1; }
+          ./deploy/setup.sh
+      - run: docker compose up -d --build --wait --wait-timeout 180 web gateway control agent worker
+      - run: python3 scripts/smoke.py http://localhost --live
+      - if: failure()
+        run: docker compose logs --tail 60 gateway

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Dumps the database every night at 02:30 India time and keeps KEEP_DAYS files. A dump is moved into place only when complete.
 set -uo pipefail
+umask 077
 dump() {
   local f="/backups/nexus-$(date -u +%Y%m%dT%H%M%SZ).dump"
   if pg_dump -h postgres -U nexus -d nexus -Fc -f "$f.part" && pg_restore -l "$f.part" >/dev/null; then

@@ -4,6 +4,7 @@ import time
 
 import httpx
 import psycopg_compat as pg
+import pytest
 from conftest import ENV, GW
 
 SCHEMA = {"type": "json_schema", "json_schema": {"name": "elig", "schema": {"type": "object", "properties": {"eligible": {"type": "boolean"}, "reason": {"type": "string"}}, "required": ["eligible", "reason"], "additionalProperties": False}}}
@@ -163,6 +164,14 @@ async def test_bad_request_is_not_retried_on_the_same_model(api):
     assert r.status_code == 400 and r.json()["error"]["code"] == "provider_rejected_request"
     models = [x["body"].get("model") or x["call"] for x in await api.seen()]
     assert len(models) == len(set(models))
+
+
+@pytest.mark.parametrize("groq,gemini", [("503", "400"), ("400", "badkey")])
+async def test_provider_trouble_is_not_blamed_on_the_caller(api, groq, gemini):
+    key = await api.team()
+    await api.fake(groq={"mode": groq}, gemini={"mode": gemini})
+    r = await api.chat(key)
+    assert r.status_code == 503 and r.json()["error"]["code"] == "all_providers_failed"
 
 
 async def test_circuit_opens_and_recovers(api):

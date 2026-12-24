@@ -1,0 +1,38 @@
+name: Deploy
+# Builds the images here, copies them to the server over SSH and restarts it. The server never builds and needs no registry.
+on: { workflow_dispatch: }
+permissions: { contents: read }
+concurrency: { group: deploy, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { IMAGE_TAG: "${{ github.sha }}", TARGET: "${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare SSH
+        env: { VM_SSH_KEY: "${{ secrets.VM_SSH_KEY }}", VM_KNOWN_HOSTS: "${{ secrets.VM_KNOWN_HOSTS }}" }
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Build images
+        run: |
+          docker build -q -f backend/Dockerfile -t tomato-nexus/backend:$IMAGE_TAG .
+          docker build -q -f frontend/Dockerfile -t tomato-nexus/web:$IMAGE_TAG .
+      - name: Copy files and images
+        run: |
+          ssh "$TARGET" 'mkdir -p ~/tomato-nexus'
+          tar cz compose.yaml deploy | ssh "$TARGET" 'tar xz -C ~/tomato-nexus'
+          docker save tomato-nexus/backend:$IMAGE_TAG tomato-nexus/web:$IMAGE_TAG | gzip -1 | ssh "$TARGET" 'gunzip | docker load'
+      - name: Start
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
+        run: |  # secrets travel on standard input, so they never appear in a process list
+          {
+            for v in GEMINI_API_KEY GROQ_API_KEY SITE_ADDRESS IMAGE_TAG; do printf 'export %s=%q\n' "$v" "${!v}"; done
+            cat deploy/release.sh
+          } | ssh "$TARGET" 'cd ~/tomato-nexus && bash -s'
+      - run: python3 scripts/smoke.py "https://${{ vars.SITE_ADDRESS }}"
