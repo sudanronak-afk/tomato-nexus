@@ -1,0 +1,71 @@
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Streams can be long, but a client must send its request promptly.
+		timeouts {
+			read_header 10s
+			read_body 30s
+		}
+	}
+}
+
+{$SITE_ADDRESS:http://localhost} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+	request_body {
+		max_size 2MB
+	}
+
+	# The client address header is overwritten, so a caller cannot forge it to escape per-address limits.
+	@gateway path /v1/* /api/eval/* /health /docs /openapi.json
+	handle @gateway {
+		reverse_proxy {$GATEWAY_UPSTREAM:gateway:8000} {
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+	@control path /api/admin/* /mcp /mcp/*
+	handle @control {
+		reverse_proxy {$CONTROL_UPSTREAM:control:8001} {
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+	handle /api/agent/* {
+		reverse_proxy {$AGENT_UPSTREAM:agent:8002} {
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+	handle /metrics {
+		respond 404
+	}
+	handle {
+		root * {$WEB_ROOT:/srv}
+		encode zstd gzip
+		@assets path /_next/static/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} {path}.html
+		file_server
+	}
+	handle_errors {
+		@missing expression {err.status_code} == 404
+		handle @missing {
+			root * {$WEB_ROOT:/srv}
+			rewrite * /404.html
+			file_server
+		}
+		respond "{err.status_code} {err.status_text}"
+	}
+	log {
+		output stdout
+		format json
+	}
+}

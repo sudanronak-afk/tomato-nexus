@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --bg: #f4f6f5; --panel: #ffffff; --raised: #ffffff; --sunken: #eef1f0; --line: #e0e5e3; --line-strong: #c9d1ce;
+  --ink: #141a19; --muted: #57625f; --faint: #7a8683;
+  --brand: #d63a1f; --brand-wash: #fdeeea; --action: #17201e; --action-ink: #ffffff;
+  --good: #08801b; --good-wash: #e7f5e9; --warn: #8a5a00; --warn-wash: #fdf3dc; --bad: #c02a2b; --bad-wash: #fdecec; --info: #1f66bd; --info-wash: #e8f1fc;
+  --gemini: #257de0; --groq: #00b894; --series: #257de0; --grid: #e6eae8;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1111; --panel: #151a1b; --raised: #1b2122; --sunken: #101515; --line: #252d2e; --line-strong: #3a4547;
+  --ink: #e9eeec; --muted: #a0acaa; --faint: #7b8785;
+  --brand: #ff6a4d; --brand-wash: #2c1914; --action: #e9eeec; --action-ink: #101515;
+  --good: #4cc75f; --good-wash: #12281a; --warn: #f0b541; --warn-wash: #2b2312; --bad: #f47b7b; --bad-wash: #2f1a1b; --info: #7ab2f2; --info-wash: #14243a;
+  --gemini: #338ced; --groq: #00a888; --series: #338ced; --grid: #232b2c;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --color-bg: var(--bg); --color-panel: var(--panel); --color-raised: var(--raised); --color-sunken: var(--sunken); --color-line: var(--line); --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink); --color-muted: var(--muted); --color-faint: var(--faint); --color-brand: var(--brand); --color-brand-wash: var(--brand-wash);
+  --color-action: var(--action); --color-action-ink: var(--action-ink);
+  --color-good: var(--good); --color-good-wash: var(--good-wash); --color-warn: var(--warn); --color-warn-wash: var(--warn-wash); --color-bad: var(--bad); --color-bad-wash: var(--bad-wash); --color-info: var(--info); --color-info-wash: var(--info-wash);
+  --color-gemini: var(--gemini); --color-groq: var(--groq);
+  --animate-in: in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-slide: slide 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
+}
+
+@layer base {
+  * { border-color: var(--line); }
+  html { background: var(--bg); color: var(--ink); font-size: 15px; }
+  body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; line-height: 1.5; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-radius: 6px; }
+  .num { font-variant-numeric: tabular-nums; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
