@@ -1,0 +1,113 @@
+# The whole platform on one machine. `./deploy/setup.sh` creates .env, then `docker compose up -d`.
+name: tomato-nexus
+
+x-backend: &backend
+  image: ${IMAGE_PREFIX:-tomato-nexus}/backend:${IMAGE_TAG:-local}
+  build: { context: ., dockerfile: backend/Dockerfile }
+  env_file: .env
+  environment: &env
+    ENVIRONMENT: production
+    DATABASE_URL: postgresql+asyncpg://nexus:${POSTGRES_PASSWORD:?run deploy/setup.sh first}@postgres:5432/nexus
+    REDIS_URL: redis://redis:6379/0
+    GATEWAY_URL: http://gateway:8000
+    AGENT_URL: http://agent:8002
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+x-probe: &probe { interval: 15s, timeout: 5s, retries: 4, start_period: 30s }
+x-after: &after
+  migrate: { condition: service_completed_successfully }
+  postgres: { condition: service_healthy }
+  redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_USER: nexus, POSTGRES_DB: nexus, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}" }
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexus -d nexus"], interval: 5s, timeout: 3s, retries: 20 }
+    shm_size: 128m
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:8-alpine
+    # Limits, circuit states and undelivered traces survive a restart. When memory is full writes fail rather than evict.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    volumes: ["redisdata:/data"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    command: ["sh", "-c", "alembic upgrade head && python -m nexus.seed"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  gateway:
+    <<: *backend
+    command: ["sh", "-c", "exec uvicorn nexus.gateway.app:app --host 0.0.0.0 --port 8000 --workers ${GATEWAY_WORKERS:-2} --no-access-log --timeout-graceful-shutdown 25"]
+    stop_grace_period: 30s
+    depends_on: *after
+    healthcheck: { <<: *probe, test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"] }
+
+  control:
+    <<: *backend
+    command: ["uvicorn", "nexus.control.app:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
+    depends_on: *after
+    healthcheck: { <<: *probe, test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/api/admin/health', timeout=4)"] }
+
+  agent:
+    <<: *backend
+    command: ["uvicorn", "nexus.agent.app:app", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]
+    environment: { <<: *env, GEMINI_API_KEY: "", GROQ_API_KEY: "" } # the agent can only reach models through the gateway
+    depends_on: *after
+    healthcheck: { <<: *probe, test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/api/agent/health', timeout=4)"] }
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "nexus.tracing.worker"]
+    environment: { <<: *env, GEMINI_API_KEY: "", GROQ_API_KEY: "" }
+    stop_grace_period: 15s
+    depends_on: *after
+    healthcheck: { <<: *probe, test: ["CMD", "python", "-c", "import os, redis, sys; sys.exit(not redis.Redis.from_url(os.environ['REDIS_URL']).get('nexus:worker_heartbeat'))"] }
+
+  web:
+    image: ${IMAGE_PREFIX:-tomato-nexus}/web:${IMAGE_TAG:-local}
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["caddydata:/data", "caddyconfig:/config"]
+    depends_on: { gateway: { condition: service_healthy }, control: { condition: service_healthy } }
+    healthcheck: { <<: *probe, test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"] }
+    restart: unless-stopped
+    logging: *logging
+
+  backup:
+    image: pgvector/pgvector:pg16
+    environment: { PGPASSWORD: "${POSTGRES_PASSWORD:?}", KEEP_DAYS: "${BACKUP_KEEP_DAYS:-7}" }
+    entrypoint: ["bash", "/backup.sh"]
+    volumes: ["./deploy/backup.sh:/backup.sh:ro", "./backups:/backups"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: unless-stopped
+    logging: *logging
+
+  # A container that hangs is still "running", so Docker's restart policy ignores it. This restarts unhealthy ones.
+  autoheal:
+    image: willfarrell/autoheal:1.2.0
+    environment: { AUTOHEAL_CONTAINER_LABEL: all, AUTOHEAL_INTERVAL: "20" }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+    network_mode: none
+    restart: unless-stopped
+    logging: *logging
+
+volumes: { pgdata: {}, redisdata: {}, caddydata: {}, caddyconfig: {} }
