@@ -25,7 +25,7 @@ export function Timeline({ spans, total, attempts }: { spans: Any[]; total: numb
   );
 }
 
-const part = [["quality", "Quality"], ["reliability", "Reliability"], ["cost", "Cost penalty"], ["latency", "Latency penalty"], ["suitability", "Headroom"]];
+const part = [["quality", "Quality"], ["reliability", "Reliability"], ["cost", "Cost (−)"], ["latency", "Latency (−)"], ["suitability", "Headroom"]];
 /** Why a model won: score parts of every eligible model, and the hard rule that removed each of the others. */
 export function RoutingPanel({ d, served }: { d: Any; served?: string | null }) {
   if (!d?.policy) return <p className="text-sm text-muted">This request stopped before routing.</p>;

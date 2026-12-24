@@ -15,8 +15,8 @@ NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 NEGATION = re.compile(r"\b(not|no|never|without|except|cannot|can't|don't|doesn't|won't|isn't|aren't|nahi|नहीं|मत|बिना)\b", re.I)
 PLACEHOLDER = re.compile(r"\[(?:PHONE|EMAIL|AADHAAR|PAN)_\d+\]")
 MAX_QUERY = 2000
-WORD = re.compile(r"[^\W\d_]+")
-FILLER = frozenset("a an the is are was were be do does did can could should would will may i we you it its this that these those your our of for in on at with about and or if then what which who when where why how "
+WORD = re.compile(r"(?:[^\W\d_]|[\u0900-\u0963])+")  # includes Hindi vowel signs, which \w leaves out
+FILLER = frozenset("a an the is are was were be do does did can could should would will may i we you it its this that these those your our of for in on at with about and or if then what which how "
                    "there any some please tell me explain describe give show know want need get have has much many ka ki ke hai kya kaise".split())
 DIRECTION = frozenset("from to by than before after over under into between".split())
 SYNONYMS = {"charge": "fee", "cost": "fee", "price": "fee", "shipp": "deliver", "shipment": "deliver", "delivery": "deliver", "broken": "damag", "cancellation": "cancel"}

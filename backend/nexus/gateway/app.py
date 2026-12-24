@@ -10,10 +10,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import text
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from .. import db, redis_client
 from ..config import get_settings
-from ..errors import APIError, bad_request
+from ..errors import APIError, bad_request, unavailable
 from .eval_hooks import router as eval_router
 from .pipeline import GROUP, Ctx, Gateway, Options
 from .schemas import ChatRequest
@@ -48,6 +50,13 @@ def error_response(e: APIError, request_id: str | None = None, headers: dict | N
     return JSONResponse(e.body(request_id), e.status, headers={**(headers or {}), **e.headers})
 
 
+def failure(e: Exception) -> APIError:
+    """Without the ledger a request cannot be paid for, so it is refused rather than served for free."""
+    if isinstance(e, (OperationalError, InterfaceError, PoolTimeout, OSError)):
+        return unavailable("The spending ledger is unavailable. Try again shortly.", "ledger_unavailable")
+    return APIError(500, "Internal error.", "api_error", "internal_error")
+
+
 def create_app() -> FastAPI:
     s = get_settings()
     app = FastAPI(title="Tomato Nexus Gateway", version="0.1.0", lifespan=lifespan, docs_url="/v1/docs", openapi_url="/v1/openapi.json")
@@ -63,7 +72,7 @@ def create_app() -> FastAPI:
     @app.exception_handler(Exception)
     async def _crash(_: Request, e: Exception):
         log.error("unhandled %s", type(e).__name__)  # no message: it could quote request data
-        return error_response(APIError(500, "Internal error.", "api_error", "internal_error"))
+        return error_response(failure(e))
 
     @app.get("/health")
     async def health():
@@ -132,7 +141,7 @@ def create_app() -> FastAPI:
             ref = uuid.uuid4().hex[:8]
             log.error("request %s failed: %s ref=%s", ctx.request_id, type(e).__name__, ref, exc_info=s.environment != "production")
             gw.finish(ctx, 500, "internal_error")
-            return error_response(APIError(500, "Internal error.", "api_error", "internal_error"), ctx.request_id, ctx.headers())
+            return error_response(failure(e), ctx.request_id, ctx.headers())
 
     if s.eval_hooks_enabled:
         app.include_router(eval_router)

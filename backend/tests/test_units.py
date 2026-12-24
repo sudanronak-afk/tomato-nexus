@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+
 from nexus.cache import policy as cp
 from nexus.evals.scoring import check, score
 from nexus.finops.pricing import Price, PriceBook
@@ -147,7 +148,8 @@ def test_refund_rules():
 SAME_MEANING = [("How do I reset a password?", "How can a password be reset?"), ("What is a semantic cache?", "Explain semantic cache"), ("What is the policy on returns?", "What is the return policy?"),
                 ("What is the cancellation fee?", "How much is the cancellation charge?"), ("Which payment methods are accepted?", "What payment methods do you accept?"), ("How long does shipping take?", "How long does delivery take?")]
 OTHER_MEANING = [("Is the store open on Sunday?", "Is the store closed on Sunday?"), ("Is the store open on Sunday?", "Is the store open on Monday?"), ("What is the minimum order value?", "What is the maximum order value?"), ("Can a restaurant cancel an order?", "Can a customer cancel an order?"),
-                 ("Can a restaurant refund a customer?", "Can a customer refund a restaurant?"), ("How do I travel from Delhi to Mumbai?", "How do I travel from Mumbai to Delhi?"), ("What is the refund policy?", "What is the refund policy for groceries?"), ("Is the food vegetarian?", "Is the food vegan?")]
+                 ("Can a restaurant refund a customer?", "Can a customer refund a restaurant?"), ("How do I travel from Delhi to Mumbai?", "How do I travel from Mumbai to Delhi?"), ("What is the refund policy?", "What is the refund policy for groceries?"), ("Is the food vegetarian?", "Is the food vegan?"),
+                 ("When is a refund issued?", "Why is a refund issued?"), ("दुकान दिन में खुलती है?", "दुकान दान में खुलती है?")]
 
 
 def test_cache_compares_content_words_not_only_similarity():
@@ -164,3 +166,10 @@ async def test_paraphrases_clear_the_similarity_threshold():
     e = get_embedder()
     hits = [float(await e.embed(a) @ await e.embed(b)) >= get_settings().cache_default_threshold for a, b in SAME_MEANING]
     assert sum(hits) >= 5  # the shipping pair scores lower, and a miss is safe
+
+
+def test_a_lost_database_is_a_retryable_error():
+    from nexus.gateway.app import failure
+
+    assert (failure(ConnectionRefusedError()).status, failure(ConnectionRefusedError()).code) == (503, "ledger_unavailable")
+    assert failure(ValueError()).status == 500
