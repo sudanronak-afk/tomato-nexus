@@ -269,19 +269,25 @@ class Gateway:
         tz = _PACIFIC if m["provider"] == "gemini" else UTC  # Gemini daily quotas reset at midnight Pacific
         return f"pq:{m['id']}:d:{datetime.now(tz):%Y%m%d}"
 
+    async def candidates(self, team_id, needs: Needs) -> tuple[list[Candidate], budget.Headroom]:
+        models, book = await self.state.models(), await self.state.prices()
+        snap, room = await asyncio.gather(self._snapshot(models), budget.headroom(team_id))
+        now, out = time.time(), []
+        for m, (cb, perf, rpm, rpd, cool) in zip(models, snap, strict=True):
+            if m["id"] not in book.prices or m["provider"] not in self.providers:
+                continue
+            out.append(Candidate(
+                id=m["id"], provider=m["provider"], model=m["model"], capabilities=m["capabilities"], context_window=m["context_window"], max_output=m["max_output_tokens"],
+                quality_prior=m["quality_prior"], quality_measured=m["quality_measured"], quality_samples=m["quality_samples"], latency_prior_ms=m["latency_prior_ms"],
+                est_cost=book.cost(m["id"], needs.input_tokens, needs.max_output_tokens), credential=self.providers[m["provider"]].configured, enabled=m["enabled"],
+                breaker=breaker.effective_state(cb, now), live_latency_ms=float(perf["lat"]) if perf.get("lat") else None, live_success=float(perf["ok"]) if perf.get("ok") else None,
+                live_samples=int(perf.get("n") or 0), rpm_used=int(rpm or 0), rpm_limit=m["rpm_limit"], rpd_used=int(rpd or 0), rpd_limit=m["rpd_limit"], cooldown_s=max(0, int(cool or 0)) / 1000))
+        return out, room
+
     async def route(self, ctx: Ctx, req: NRequest, needs: Needs) -> Route:
         with ctx.span("routing"):
-            models, book, exps = await self.state.models(), await self.state.prices(), await self.state.experiments()
-            snap, room = await asyncio.gather(self._snapshot(models), budget.headroom(ctx.team.team_id))
-            now, cands = time.time(), []
-            for m, (cb, perf, rpm, rpd, cool) in zip(models, snap, strict=True):
-                if m["id"] not in book.prices or m["provider"] not in self.providers:
-                    continue
-                cands.append(Candidate(
-                    m["id"], m["provider"], m["model"], m["capabilities"], m["context_window"], m["max_output_tokens"], m["quality_prior"], m["quality_measured"], m["quality_samples"],
-                    m["latency_prior_ms"], book.cost(m["id"], needs.input_tokens, needs.max_output_tokens), self.providers[m["provider"]].configured, m["enabled"],
-                    breaker.effective_state(cb, now), float(perf["lat"]) if perf.get("lat") else None, float(perf["ok"]) if perf.get("ok") else None, int(perf.get("n") or 0),
-                    int(rpm or 0), m["rpm_limit"], int(rpd or 0), m["rpd_limit"], max(0, int(cool or 0)) / 1000))
+            book, exps = await self.state.prices(), await self.state.experiments()
+            models, (cands, room) = await self.state.models(), await self.candidates(ctx.team.team_id, needs)
             pinned = self.resolve(ctx.raw.model, models)
             if pinned is None and ctx.opts.traffic == "live" and not ctx.opts.chaos:
                 pinned = self._experiment(ctx, req, exps)
@@ -398,7 +404,7 @@ class Gateway:
     async def _failover(self, ctx: Ctx, chain: list[dict], call):
         """Runs `call(entry, timeout)` against each model in turn. Client errors are not retried on the same model."""
         last: ProviderError | None = None
-        first = chain[0]["id"]
+        first = (ctx.decision.pinned if ctx.decision else None) or chain[0]["id"]
         for r in chain:
             for attempt in range(self.s.max_attempts_per_model):
                 left = self.s.request_deadline_s - ctx.elapsed_ms / 1000

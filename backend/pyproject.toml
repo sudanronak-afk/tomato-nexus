@@ -10,11 +10,12 @@ dependencies = [
   "onnxruntime>=1.20", "tokenizers>=0.21,<1", "numpy>=2.1", "pyjwt>=2.10", "mcp>=1.2",
 ]
 [dependency-groups]
-dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "pytest-xdist>=3.6", "ruff>=0.8", "openai>=1.57", "locust>=2.32"]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "pytest-xdist>=3.6", "ruff>=0.8", "openai>=1.57", "locust>=2.32", "psycopg[binary]>=3.2"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
+pythonpath = [".", "tests"]
 testpaths = ["tests"]
 [tool.ruff]
 line-length = 110
@@ -22,5 +23,7 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]
 ignore = ["B008", "E501", "ASYNC109"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ASYNC"]
 [tool.uv]
 package = false

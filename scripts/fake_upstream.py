@@ -45,6 +45,8 @@ def take(provider: str) -> str:
 
 
 def answer(user: str, tools: list[str], schema: dict | None, has_result: bool, repair: bool) -> tuple[str, tuple[str, dict] | None]:
+    if "initiate_refund" in tools and (m := re.search(r"PLAN:(\w+):(\S+)", user)):  # scripted agent turns
+        return ("Done.", None) if has_result else ("", (m[1], {"order_id": m[2], **({"confirmation_token": "pending"} if m[1] == "initiate_refund" else {})}))
     if tools and not has_result and "TOOL" in user:
         return "", (tools[0], {"order_id": "ORD-1001"})
     if schema is not None or "JSON" in user:
