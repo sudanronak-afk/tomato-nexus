@@ -6,7 +6,7 @@ Tomato Nexus is an OpenAI-compatible AI gateway for a company with many product 
 
 | | |
 |---|---|
-| Live deployment | Not deployed yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md). |
+| Live deployment | [tomato-nexus.onrender.com](https://tomato-nexus.onrender.com). It sleeps after 15 idle minutes, so the first visit can be slow. [Live check with real Gemini and Groq](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51799702890): all 23 checks passed on 2026-12-25. |
 | Providers | Google Gemini and Groq |
 | Cost to run | ₹0 on free provider quotas. Dashboard costs are metered at list price. |
 
@@ -131,7 +131,7 @@ make services   # PostgreSQL and Redis in Docker
 make test       # lint and the full backend suite
 ```
 
-The suite starts the real services as separate processes and calls them over HTTP. Providers are replaced by servers that speak the Gemini and Groq wire formats, so tests are free and repeatable. The **Live provider check** workflow runs the same stack against the real providers.
+The suite starts the real services as separate processes and calls them over HTTP. Providers are replaced by servers that speak the Gemini and Groq wire formats, so tests are free and repeatable. The **Live provider check** workflow runs the same stack against the real providers. **Live site check** tests the public deployment, including a full refund conversation.
 
 ## Performance
 

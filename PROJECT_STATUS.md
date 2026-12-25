@@ -1,27 +1,27 @@
 # Project status
 
-Updated 2026-12-24.
+Updated 2026-12-25.
 
 ## Summary
 
-The platform is built and passes its tests on a development machine. It is **not deployed**, and it has **not yet been tested with the real Gemini and Groq services**.
+The platform is live at https://tomato-nexus.onrender.com and passed 23 of 23 checks there with the real Gemini and Groq services. **No evaluation has been run on real models yet**, and the free host sleeps when idle.
 
 | Phase | Status |
 |---|---|
 | 1 Architecture and infrastructure | Done |
 | 2 Database, teams and keys | Done |
-| 3 Gateway and providers | Built. Tested with simulated providers |
-| 4 Streaming and tool calls | Built. Tested with simulated providers |
+| 3 Gateway and providers | Done. Both providers checked live |
+| 4 Streaming and tool calls | Done. Tool calls checked live on both providers, streaming on Groq |
 | 5 Routing, resilience and chaos | Done |
 | 6 Budgets and FinOps | Done |
 | 7 Privacy, guardrails and cache | Done |
 | 8 Prompts and evaluations | Built. No evaluation has been run on real models |
 | 9 Traces and dashboards | Done |
-| 10 Refund agent | Built. Tested with simulated providers |
+| 10 Refund agent | Done. A full refund checked live, answered by Groq models |
 | 11 MCP, A/B routing, shadow traffic, Hindi PII | Done |
 | 12 Dashboard | Done. 14 pages |
 | 13 Tests and load test | Done. Load test uses simulated providers |
-| 14 Deployment | Free no-card version chosen. Tested locally under its memory and CPU limits. Not deployed |
+| 14 Deployment | Live on Render with a Neon database, both free. Sleeps when idle |
 
 ## Test results
 
@@ -32,15 +32,16 @@ The platform is built and passes its tests on a development machine. It is **not
 | Compose stack and `scripts/smoke.py` | Passed. The empty-budget check was skipped because no provider key was set |
 | Crash restart, backup and restore, release rollback | Rehearsed on the Compose stack |
 | 50 streams, overhead p95 | 41.7 ms with simulated providers. Target 50 ms |
-| Live provider check | Not run. Needs provider keys |
-| GitHub Actions workflows | Not run. Need the GitHub repository |
+| [Live site check](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51799702890) | 23 of 23 passed on 2026-12-25, with real providers |
+| Gateway overhead on the live site | p95 116 ms over 16 stored requests, one at a time. Above the 50 ms target. Too few requests for a benchmark |
+| GitHub Actions, CI | Passed |
+| Live provider check workflow (Compose stack) | Not run. Needs provider keys as repository secrets |
 
 ## Pending
 
-1. Publish the repository.
-2. Add provider keys and run the live check.
-3. Run the evaluations on real models and publish the results.
-4. Deploy, then test the public address.
+1. Run the evaluations on real models and publish the results. This needs an administrator to sign in.
+2. Set `TOMATO_EVAL_HOOKS_ENABLED=false` after the project has been assessed.
+3. Continuous operation needs a host that does not sleep.
 
 ## Known limits
 

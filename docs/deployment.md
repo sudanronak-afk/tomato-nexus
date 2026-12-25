@@ -13,7 +13,7 @@
 2. Choose **Connect** and copy the connection string.
 3. Sign up at [Render](https://dashboard.render.com/register) with GitHub.
 4. Open `https://render.com/deploy?repo=<repository address>`. Fill in `DATABASE_URL`, `GEMINI_API_KEY` and `GROQ_API_KEY`. Render generates every other secret.
-5. When the deploy is finished, run `python3 scripts/smoke.py https://<name>.onrender.com`.
+5. When the deploy is finished, run `python3 scripts/smoke.py https://<name>.onrender.com`, or start the **Live site check** workflow with that address. The workflow also uses about 15 real provider requests.
 
 The administrator password is under **Environment** in Render, as `ADMIN_PASSWORD`. Each push to `main` deploys again. A release that does not become healthy never replaces the running one.
 
