@@ -1,7 +1,7 @@
 """Checks a running deployment end to end through its public address. Standard library only.
 
   python3 scripts/smoke.py http://localhost            health, contracts and policies; calls no provider
-  python3 scripts/smoke.py https://example.org --live  also sends about 8 small requests to the real providers
+  python3 scripts/smoke.py https://example.org --live  also sends about 15 small requests to the real providers
 """
 import argparse
 import json
@@ -90,6 +90,46 @@ class Smoke:
         s, h, _ = self.chat(key, "Draft a one-line reply to asha@example.com, phone 9876543210.")
         self.check("personal data is redacted", s == 200 and h.get("x-tomato-pii-redacted") == "2", f"{s} redacted={h.get('x-tomato-pii-redacted')}")
 
+    def agent(self) -> None:
+        """A whole refund on sample data. The refund counts only inside this conversation."""
+        def events(path: str, body: dict) -> list[dict]:
+            s, _, t = call("POST", f"{self.base}/api/agent/sessions/{sid}/{path}", body, timeout=120)
+            return [json.loads(x[6:]) for x in t.split("\n\n") if x.startswith("data: ")] if s == 200 else [{"type": "error", "message": f"{s} {t[:150]}"}]
+
+        sid = json.loads(call("POST", f"{self.base}/api/agent/sessions")[2])["id"]
+        evs = events("messages", {"content": "Please refund order ORD-1001. I have decided, go ahead."})
+        ask = next((e for e in evs if e["type"] == "confirmation"), None)
+        for _ in range(2):  # a real model may answer with the amount first and wait for a yes
+            if ask or any(e["type"] == "error" for e in evs):
+                break
+            time.sleep(4)
+            evs += events("messages", {"content": "Yes, please go ahead with the refund."})
+            ask = next((e for e in evs if e["type"] == "confirmation"), None)
+        used = [e["name"] for e in evs if e["type"] == "tool"]
+        errors = [e["message"] for e in evs if e["type"] == "error"]
+        if not self.check("the agent checks the order and asks for confirmation", bool(ask), f"tools: {', '.join(used)} {errors or ''}"):
+            return
+        self.check("the amount comes from the rules", ask["amount_inr"] == 4499.1, str(ask["amount_inr"]))
+        time.sleep(4)
+        done = events("confirm", {"confirmation_id": ask["id"], "token": ask["token"], "accept": True})
+        self.check("the refund starts only after confirmation", any(e["type"] == "tool" and e["result"].get("status") == "initiated" for e in done))
+        models = {e["model"] for e in evs + done if e["type"] == "call"}
+        self.check("every agent call was answered for real", bool(models) and not any(e.get("simulated") for e in evs + done), ", ".join(sorted(map(str, models))))
+
+    def dashboard(self) -> None:
+        """Signs in to the read-only demo and checks that the numbers come from the traffic above."""
+        s, h, _ = call("POST", f"{self.base}/api/admin/demo", {}, {"X-Requested-With": "nexus"})
+        cookie = {"Cookie": h.get("set-cookie", "").split(";")[0]}
+        for _ in range(10):
+            s, _, t = call("GET", f"{self.base}/api/admin/overview", None, cookie)
+            if s == 200 and json.loads(t)["totals"]["requests"]:
+                break
+            time.sleep(1)
+        totals = json.loads(t).get("totals", {}) if s == 200 else {}
+        self.check("the dashboard shows stored traffic", bool(totals.get("requests")), json.dumps({k: totals.get(k) for k in ("requests", "simulated", "fallbacks", "p50_ms", "overhead_p95_ms", "cost_inr")}))
+        s, _, _ = call("POST", f"{self.base}/api/admin/teams", {"name": "x"}, {**cookie, "X-Requested-With": "nexus"})
+        self.check("demo visitors cannot change anything", s == 403, str(s))
+
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
@@ -100,5 +140,7 @@ if __name__ == "__main__":
     smoke.offline()
     if a.live:
         smoke.live()
+        smoke.agent()
+        smoke.dashboard()
     print(f"\n{smoke.failed} failed" if smoke.failed else "\nAll checks passed")
     sys.exit(bool(smoke.failed))

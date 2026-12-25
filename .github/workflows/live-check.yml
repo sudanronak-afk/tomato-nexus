@@ -1,5 +1,5 @@
 name: Live provider check
-# Starts the whole stack with the real Gemini and Groq keys and sends about 8 small requests. Run by hand: the free quota is small.
+# Starts the whole stack with the real Gemini and Groq keys and sends about 15 small requests. Run by hand: the free quota is small.
 on: { workflow_dispatch: }
 permissions: { contents: read }
 jobs:

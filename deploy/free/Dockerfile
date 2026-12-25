@@ -31,7 +31,7 @@ COPY --from=build /app /app
 COPY --from=web /app/out /srv
 COPY deploy/free/start.sh /start.sh
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 MALLOC_ARENA_MAX=2 \
-    ENVIRONMENT=production REDIS_URL=redis://127.0.0.1:6379/0 PORT=10000 \
+    ENVIRONMENT=production REDIS_URL=unix:///tmp/redis.sock?db=0 PORT=10000 \
     ALLOW_DB_SLEEP=true DB_POOL_SIZE=5
 USER app
 CMD ["sh", "/start.sh"]

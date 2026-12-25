@@ -70,7 +70,7 @@ You need Docker, and free keys from [Google AI Studio](https://aistudio.google.c
 ```bash
 GEMINI_API_KEY=... GROQ_API_KEY=... ./deploy/setup.sh   # writes .env with random secrets
 docker compose up -d --build
-python3 scripts/smoke.py http://localhost               # add --live for about 8 real requests
+python3 scripts/smoke.py http://localhost               # add --live for about 15 real requests
 ```
 
 Open http://localhost. **Open the demo** gives a read-only view. The administrator email and password are in `.env`.
