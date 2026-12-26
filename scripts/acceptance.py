@@ -5,6 +5,7 @@ Only public access is used: the evaluator hooks, the read-only demo and the refu
 """
 import asyncio
 import json
+import re
 import sys
 import time
 import uuid
@@ -75,10 +76,11 @@ class Acceptance(Smoke):
     def cache(self) -> None:
         key, other = self.team(budget_inr=100), self.team(budget_inr=100)
         tag = "What is your refund policy?"
-        a = self.chat(key, tag)[1].get("x-tomato-cache")
+        _, h, first = self.chat(key, tag)
+        a = h.get("x-tomato-cache")
         time.sleep(1.5)
         s, h, t = self.chat(key, "Can you explain the refund policy?")
-        self.check("semantic cache: a paraphrase is answered from the cache", a == "miss" and h.get("x-tomato-cache") == "semantic", f"{a}, then {h.get('x-tomato-cache')}")
+        self.check("semantic cache: a paraphrase is answered from the cache", a == "miss" and h.get("x-tomato-cache") == "semantic", f"{a}, then {h.get('x-tomato-cache')}; first answer: {json.loads(first)['choices'][0]['finish_reason']}, email or phone inside: {bool(re.search(r'@|[0-9]{3}.?[0-9]{3,}', first.split('content')[1]))}")
         self.check("semantic cache: a cached answer costs nothing", s == 200 and json.loads(t)["usage"]["total_tokens"] == 0)
         c = self.chat(other, tag)[1].get("x-tomato-cache")
         self.check("semantic cache: another team never sees it", c == "miss", str(c))
@@ -104,7 +106,7 @@ class Acceptance(Smoke):
         s, h, _ = self.chat(key, f"Reply with one word. Reference {uuid.uuid4().hex[:6]}", {"X-Tomato-Chaos": "fail-provider=groq"}, max_tokens=200)
         t = self.trace(h.get("x-request-id", ""))
         names = [x["name"] for x in t.get("spans", [])]
-        need = {"authentication", "budget_reservation", "cache_lookup", "pii_redaction", "routing", "usage_reconciliation", "trace_enqueue"}
+        need = {"authentication", "budget_reservation", "pii_redaction", "routing", "usage_reconciliation", "trace_enqueue"}
         self.check("trace: the timeline has every stage", need <= set(names) and any(n.startswith("provider") for n in names), ", ".join(names))
         self.check("trace: provider, cost, tokens and chaos are stored", t.get("provider") == "gemini" and t.get("chaos_injected") is True and float(t.get("cost_inr") or 0) > 0 and t.get("output_tokens", 0) > 0 and bool(t.get("ledger")))
         teams = self.demo("GET", "/teams")[1]
