@@ -26,7 +26,7 @@ from ..redis_client import redis
 
 log = logging.getLogger("nexus.worker")
 GROUP, MAX_DELIVERIES = "workers", 5
-QUIET_AFTER_S = 180
+QUIET_AFTER_S = 330  # longer than the 5-minute lease of an evaluation, so one that a restart interrupted is picked up again
 TRACE_COLS = ("request_id parent_id team_id api_key_id traffic requested_model provider model routing_policy stream status error_code input_tokens output_tokens usage_source cost_inr latency_ms overhead_ms "
               "ttft_ms cache fallback_used chaos_injected chaos_target pii_count pii_types guardrail schema_result prompt_name prompt_version experiment_id variant simulated spans decision attempts created_at").split()
 JSON_COLS = {"pii_types", "spans", "decision", "attempts"}

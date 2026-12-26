@@ -6,7 +6,7 @@ Tomato Nexus is an OpenAI-compatible AI gateway for a company with many product 
 
 | | |
 |---|---|
-| Live deployment | [tomato-nexus.onrender.com](https://tomato-nexus.onrender.com). It sleeps after 15 idle minutes, so the first visit can be slow. [Live check with real Gemini and Groq](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51799702890): all 23 checks passed on 2026-12-25. |
+| Live deployment | [tomato-nexus.onrender.com](https://tomato-nexus.onrender.com). It is awake from 6 AM to 2 AM India time. In between, the first visit can be slow. [Live check with real Gemini and Groq](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51799702890): all 23 checks passed on 2026-12-25. |
 | Providers | Google Gemini and Groq |
 | Cost to run | ₹0 on free provider quotas. Dashboard costs are metered at list price. |
 
@@ -156,7 +156,7 @@ The suite starts the real services as separate processes and calls them over HTT
 ## Limits and next steps
 
 - Free provider quotas are small, about 100 requests a day for each Groq model. The gateway handles 50 streams at once, but the free providers will not.
-- The free no-card deployment sleeps when idle and is not fast enough for 50 streams at once. [Deployment](docs/deployment.md) lists its limits.
+- The free no-card deployment sleeps from 2 AM to 6 AM India time and is not fast enough for 50 streams at once. [Deployment](docs/deployment.md) lists its limits.
 - The Compose deployment runs on one machine. If that machine stops, the service stops.
 - PII detection covers four identifier types in English, Hindi and Hinglish. It does not find names or postal addresses.
 - The cache's word check misses some true paraphrases. A miss costs a little money, while a wrong answer costs trust.

@@ -36,6 +36,19 @@ The target was p95 below 50 ms, and this run met it. The client saw its first to
 
 Raw data: [2026-12-24-dev-50-streams.json](benchmarks/2026-12-24-dev-50-streams.json)
 
+## Evaluation on real models
+
+Run on the live site on 2026-12-26 with the labelled refund dataset. Each variant answered the same 14 items at temperature 0. Accuracy comes from fixed rules, not from another model.
+
+| Prompt | Model | Correct | Metered cost | p50 latency |
+|---|---|---|---|---|
+| v1 | Gemini 3.1 Flash-Lite | 13 of 14 | ₹0.064 | 692 ms |
+| v2 | Gemini 3.1 Flash-Lite | 14 of 14 | ₹0.092 | 3,426 ms |
+| v1 | GPT-OSS 20B on Groq | 12 of 14 | ₹0.066 | 511 ms |
+| v2 | GPT-OSS 20B on Groq | 14 of 14 | ₹0.087 | 503 ms |
+
+Prompt v2 made no mistake on either model and cost 30 to 45% more, because it is longer. With only 14 items, a difference of one or two answers may be chance. Gemini was overloaded during part of the run, which explains its slow answers and made the run pause and resume. The full run is in the dashboard under **Evaluation Lab**.
+
 ## The free no-card deployment
 
 This test ran the single container from `deploy/free` with its real limits, 0.1 CPU and 512 MB, on the same machine. **It misses the target at 50 streams.**
