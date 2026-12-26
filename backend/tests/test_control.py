@@ -230,8 +230,11 @@ async def test_shadow_compares_without_side_effects(admin, api):
         assert rep["tool_match_rate"] == 1 and rep["avg_similarity"] > 0.99 and rep["candidate_cost_inr"] > 0
         assert len(pg.query("SELECT 1 FROM refunds")) == n and "9876543210" not in str(await api.seen())
         # The shadow call is not billed to the team.
-        rows = pg.query("SELECT team_id::text AS t, traffic FROM traces WHERE parent_id = %s", f"shadow:{a.headers['x-request-id']}")
-        assert rows and rows[0]["traffic"] == "shadow" and rows[0]["t"] != t["id"]
+        async def traced():  # traces are stored in batches, a moment after the comparison
+            return pg.query("SELECT team_id::text AS t, traffic FROM traces WHERE parent_id = %s", f"shadow:{a.headers['x-request-id']}") or None
+
+        rows = await until(traced)
+        assert rows[0]["traffic"] == "shadow" and rows[0]["t"] != t["id"]
     finally:
         await admin.post(f"/experiments/{eid}/stop")
 
