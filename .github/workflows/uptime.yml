@@ -1,8 +1,9 @@
 name: Uptime
 # Checks the public site every 30 minutes and wakes it if the free host has stopped it. The service keeps itself awake in between.
+# No checks from 20:30 to 00:30 UTC (2 AM to 6 AM in India): the site sleeps then, to save the host's free hours.
 # A failed run sends GitHub's normal failure email to the repository owner.
 on:
-  schedule: [{ cron: "7,37 * * * *" }]
+  schedule: [{ cron: "40 0 * * *" }, { cron: "7,37 1-19 * * *" }]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:

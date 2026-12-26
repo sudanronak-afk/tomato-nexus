@@ -76,14 +76,26 @@ async def prepare_database() -> None:
         await s.execute(text("INSERT INTO platform_meta VALUES ('release', :v) ON CONFLICT (key) DO UPDATE SET value = :v"), {"v": rid})
 
 
-async def keep_awake(address: str, until: date, every_s: float = 600) -> None:
+def resting(now: datetime, pause: str) -> bool:
+    """Whether `now` is inside a daily UTC window such as "20:30-00:30"."""
+    if not pause:
+        return False
+    start, end = pause.split("-")
+    t = now.strftime("%H:%M")
+    return start <= t < end if start <= end else t >= start or t < end
+
+
+async def keep_awake(address: str, until: date, pause: str = "", every_s: float = 600) -> None:
     """Visits the public address so that a free host does not put the service to sleep. /health does not touch the database.
 
-    A service that never sleeps uses up to 744 of Render's 750 free hours a month, so this ends on a fixed date.
+    Render gives a workspace 750 free hours a month, shared by all its free services. A service that never sleeps uses 744,
+    so the visits stop during a daily pause and end on a fixed date.
     """
     async with httpx.AsyncClient(timeout=60) as c:
         while datetime.now(UTC).date() < until:
             await asyncio.sleep(every_s)
+            if resting(datetime.now(UTC), pause):
+                continue
             try:
                 await c.get(f"{address}/health")
             except httpx.HTTPError as e:
@@ -102,7 +114,7 @@ class AllInOne:
             await prepare_database()
             job = asyncio.create_task(self.worker.run(own_process=False))
             address, until = os.getenv("RENDER_EXTERNAL_URL"), os.getenv("KEEP_AWAKE_UNTIL")
-            awake = asyncio.create_task(keep_awake(address, date.fromisoformat(until))) if address and until else None
+            awake = asyncio.create_task(keep_awake(address, date.fromisoformat(until), os.getenv("KEEP_AWAKE_PAUSE_UTC", ""))) if address and until else None
             async with gateway.router.lifespan_context(gateway), control.router.lifespan_context(control), agent.router.lifespan_context(agent):
                 await send({"type": "lifespan.startup.complete"})
                 await receive()

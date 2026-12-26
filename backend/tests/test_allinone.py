@@ -3,7 +3,7 @@ import asyncio
 import os
 import signal
 import time
-from datetime import date
+from datetime import UTC, date, datetime
 
 import httpx
 import psycopg_compat as pg
@@ -90,8 +90,13 @@ async def test_keep_awake_survives_failures_and_ends_on_its_date(monkeypatch):
     client = httpx.AsyncClient
     monkeypatch.setattr(allinone.httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(answer), **kw))
     with pytest.raises(TimeoutError):
-        await asyncio.wait_for(allinone.keep_awake("https://site.test", date(9999, 1, 1), 0.01), 0.3)
+        await asyncio.wait_for(allinone.keep_awake("https://site.test", date(9999, 1, 1), every_s=0.01), 0.3)
     assert len(seen) > 1 and set(seen) == {"https://site.test/health"}
     seen.clear()
-    await allinone.keep_awake("https://site.test", date(2020, 1, 1), 0.01)
+    await allinone.keep_awake("https://site.test", date(2020, 1, 1), every_s=0.01)
     assert not seen
+
+
+@pytest.mark.parametrize(("at", "pause", "expected"), [("20:29", "20:30-00:30", False), ("20:30", "20:30-00:30", True), ("00:29", "20:30-00:30", True), ("00:30", "20:30-00:30", False), ("03:00", "02:00-04:00", True), ("04:00", "02:00-04:00", False), ("03:00", "", False)])
+def test_daily_pause(at, pause, expected):
+    assert allinone.resting(datetime.fromisoformat(f"2027-01-05T{at}:00").replace(tzinfo=UTC), pause) is expected
