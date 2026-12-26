@@ -10,7 +10,7 @@ jobs:
     if: github.repository == 'sudanronak-afk/tomato-nexus' || vars.SITE_ADDRESS != ''
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    env: { SITE: "${{ vars.SITE_ADDRESS || '32-237-35-164.sslip.io' }}" }
+    env: { SITE: "${{ vars.SITE_ADDRESS || 'tomato-ai-strategy.32-237-35-164.sslip.io' }}" }
     steps:
       # Retries for about 6 minutes, longer than a restart of the server takes.
       - run: |

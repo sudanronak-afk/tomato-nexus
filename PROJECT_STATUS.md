@@ -4,7 +4,7 @@ Updated 2026-12-26.
 
 ## Summary
 
-The platform is live at https://32-237-35-164.sslip.io on an AWS server and passed 23 of 23 checks there with the real Gemini and Groq services. The first evaluation on real models is complete.
+The platform is live at https://tomato-ai-strategy.32-237-35-164.sslip.io on an AWS server and passed 23 of 23 checks there with the real Gemini and Groq services. The first evaluation on real models is complete.
 
 | Phase | Status |
 |---|---|

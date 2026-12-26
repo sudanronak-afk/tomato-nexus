@@ -3,7 +3,7 @@ name: Acceptance
 on:
   workflow_dispatch:
     inputs:
-      url: { description: Address of the deployment, default: "https://32-237-35-164.sslip.io" }
+      url: { description: Address of the deployment, default: "https://tomato-ai-strategy.32-237-35-164.sslip.io" }
       parts: { description: "Parts of scripts/acceptance.py, or empty for all", default: "" }
 permissions: { contents: read }
 env: { URL: "${{ inputs.url }}", PARTS: "${{ inputs.parts }}" }

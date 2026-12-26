@@ -6,7 +6,7 @@ Tomato Nexus is an OpenAI-compatible AI gateway for a company with many product 
 
 | | |
 |---|---|
-| Live deployment | [32-237-35-164.sslip.io](https://32-237-35-164.sslip.io), always on. Choose **Open the demo**, no password needed. [Live check with real Gemini and Groq](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51990812168): all 23 checks passed on 2026-12-26. |
+| Live deployment | [tomato-ai-strategy.32-237-35-164.sslip.io](https://tomato-ai-strategy.32-237-35-164.sslip.io), always on. Choose **Open the demo**, no password needed. [Live check with real Gemini and Groq](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51990812168): all 23 checks passed on 2026-12-26. |
 | Providers | Google Gemini and Groq |
 | Cost to run | ₹0. Free provider quotas and a server paid from AWS free-plan credit. Dashboard costs are metered at list price. |
 
