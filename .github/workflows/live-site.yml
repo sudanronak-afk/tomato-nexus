@@ -1,18 +1,22 @@
 name: Live site check
-# Tests a public deployment with real providers. Run by hand: it uses about 15 requests of the free daily quota.
+# Tests a public deployment. Run by hand: with real providers it uses about 15 requests of the free daily quota.
 on:
   workflow_dispatch:
     inputs:
       url: { description: Address of the deployment, default: "https://tomato-nexus.onrender.com" }
+      providers: { description: Send requests to the real providers, type: boolean, default: true }
 permissions: { contents: read }
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env: { URL: "${{ inputs.url }}" }
     steps:
       - uses: actions/checkout@v4
       - name: Wake the site
-        env: { URL: "${{ inputs.url }}" }
-        run: curl -fsS --retry 10 --retry-delay 10 --retry-all-errors -m 60 -o /dev/null "$URL/health"
-      - env: { URL: "${{ inputs.url }}" }
-        run: python3 scripts/smoke.py "$URL" --live
+        run: curl -fsS --retry 25 --retry-delay 15 --retry-all-errors -m 60 -o /dev/null "$URL/health"
+      - run: python3 scripts/smoke.py "$URL" ${{ inputs.providers && '--live' || '' }}
+      - name: Stored evaluation results
+        run: |
+          curl -fsS -c jar -o /dev/null -X POST -H 'X-Requested-With: nexus' -H 'Content-Type: application/json' -d '{}' "$URL/api/admin/demo"
+          curl -fsS -b jar "$URL/api/admin/evals" | jq -c '.runs[] | {name, status, note, dataset, finished_at, summary}' | sed 's/^/EVAL /'

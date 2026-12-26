@@ -1,17 +1,19 @@
 name: Uptime
-# A failed run sends GitHub's normal failure email to the repository owner. Does nothing until SITE_ADDRESS is set.
-# It runs four times a day only: on a free host each visit wakes the service, and it is meant to sleep when nobody uses it.
+# Checks the public site every 30 minutes and wakes it if the free host has stopped it. The service keeps itself awake in between.
+# A failed run sends GitHub's normal failure email to the repository owner.
 on:
-  schedule: [{ cron: "17 */6 * * *" }]
+  schedule: [{ cron: "7,37 * * * *" }]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
   ping:
-    if: vars.SITE_ADDRESS != ''
+    if: github.repository == 'sudanronak-afk/tomato-nexus' || vars.SITE_ADDRESS != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
+    env: { SITE: "${{ vars.SITE_ADDRESS || 'tomato-nexus.onrender.com' }}" }
     steps:
+      # Only paths that leave the database asleep. After a stop, Render can answer 502 for a few minutes.
       - run: |
           for path in /health /api/admin/health /api/agent/health /; do
-            curl -fsS --retry 6 --retry-delay 15 --retry-all-errors -m 20 -o /dev/null "https://${{ vars.SITE_ADDRESS }}$path" && echo "ok $path"
+            curl -fsS --retry 25 --retry-delay 15 --retry-all-errors -m 60 -o /dev/null "https://$SITE$path" && echo "ok $path"
           done

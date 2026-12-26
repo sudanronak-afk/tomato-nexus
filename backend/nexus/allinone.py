@@ -10,8 +10,10 @@ import logging
 import os
 import subprocess
 import sys
+from datetime import UTC, date, datetime
 from pathlib import Path
 
+import httpx
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 from starlette.exceptions import HTTPException
@@ -74,6 +76,20 @@ async def prepare_database() -> None:
         await s.execute(text("INSERT INTO platform_meta VALUES ('release', :v) ON CONFLICT (key) DO UPDATE SET value = :v"), {"v": rid})
 
 
+async def keep_awake(address: str, until: date, every_s: float = 600) -> None:
+    """Visits the public address so that a free host does not put the service to sleep. /health does not touch the database.
+
+    A service that never sleeps uses up to 744 of Render's 750 free hours a month, so this ends on a fixed date.
+    """
+    async with httpx.AsyncClient(timeout=60) as c:
+        while datetime.now(UTC).date() < until:
+            await asyncio.sleep(every_s)
+            try:
+                await c.get(f"{address}/health")
+            except httpx.HTTPError as e:
+                log.warning("keep-awake visit failed: %s", type(e).__name__)
+
+
 class AllInOne:
     def __init__(self) -> None:
         self.worker = Worker()
@@ -85,9 +101,13 @@ class AllInOne:
         try:
             await prepare_database()
             job = asyncio.create_task(self.worker.run(own_process=False))
+            address, until = os.getenv("RENDER_EXTERNAL_URL"), os.getenv("KEEP_AWAKE_UNTIL")
+            awake = asyncio.create_task(keep_awake(address, date.fromisoformat(until))) if address and until else None
             async with gateway.router.lifespan_context(gateway), control.router.lifespan_context(control), agent.router.lifespan_context(agent):
                 await send({"type": "lifespan.startup.complete"})
                 await receive()
+            if awake:
+                awake.cancel()
             await self.worker.drain(5)  # the gateway has flushed its traces by now, and Redis stops with this container
             self.worker.stop.set()
             await job

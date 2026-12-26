@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
 
     eval_hooks_enabled: bool = Field(True, alias="TOMATO_EVAL_HOOKS_ENABLED")
+    # Queues the reference comparison once, on a database that has no evaluation yet and only with both providers set.
+    first_evaluation: bool = False
     eval_team_creations_per_hour: int = 60
     public_demo_enabled: bool = True
 

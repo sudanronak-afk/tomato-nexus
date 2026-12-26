@@ -1,12 +1,19 @@
 """The single-container version for free hosts serves every part of the platform on one port."""
+import asyncio
 import os
 import signal
 import time
+from datetime import date
 
 import httpx
 import psycopg_compat as pg
 import pytest
 from conftest import ROOT, launch
+
+from nexus import allinone
+from nexus import db as dbm
+from nexus.config import get_settings
+from nexus.seed import seed
 
 PORT = 18060
 
@@ -52,3 +59,39 @@ def test_one_container_serves_everything(one):
     one.send_signal(signal.SIGTERM)  # traces must be stored before Redis disappears with the container
     one.wait(20)
     assert pg.query("SELECT 1 FROM traces WHERE request_id = %s", rid)
+
+
+async def test_first_evaluation_is_queued_once_and_runs(stack, monkeypatch):
+    monkeypatch.setattr(get_settings(), "first_evaluation", True)
+    pg.run("DELETE FROM eval_results; DELETE FROM eval_runs;")
+    try:
+        await seed()
+        await seed()
+    finally:
+        await dbm.dispose()
+    for _ in range(300):
+        runs = pg.query("SELECT status, summary FROM eval_runs")
+        if runs[0]["status"] in ("completed", "failed"):
+            break
+        await asyncio.sleep(0.1)
+    assert len(runs) == 1 and runs[0]["status"] == "completed"
+    assert len(runs[0]["summary"]["variants"]) == 4
+
+
+async def test_keep_awake_survives_failures_and_ends_on_its_date(monkeypatch):
+    seen = []
+
+    def answer(request):
+        seen.append(str(request.url))
+        if len(seen) == 1:
+            raise httpx.ConnectError("down")
+        return httpx.Response(200)
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(allinone.httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(answer), **kw))
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(allinone.keep_awake("https://site.test", date(9999, 1, 1), 0.01), 0.3)
+    assert len(seen) > 1 and set(seen) == {"https://site.test/health"}
+    seen.clear()
+    await allinone.keep_awake("https://site.test", date(2020, 1, 1), 0.01)
+    assert not seen

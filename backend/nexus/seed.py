@@ -98,6 +98,19 @@ def eligibility_dataset() -> list[dict]:
     return out
 
 
+async def first_evaluation(db) -> None:
+    """Both prompt versions on one model of each provider: 56 small calls. The worker runs it within the free quotas."""
+    s = get_settings()
+    if not (s.first_evaluation and s.gemini_api_key and s.groq_api_key) or (await db.execute(text("SELECT 1 FROM eval_runs LIMIT 1"))).first():
+        return
+    versions = (await db.execute(text("SELECT v.id::text AS id, v.version, p.name FROM prompt_versions v JOIN prompts p ON p.id = v.prompt_id WHERE p.name = 'refund_eligibility' AND v.version IN (1, 2) ORDER BY v.version"))).all()
+    models = (await db.execute(text("SELECT id, display_name FROM provider_models WHERE id IN ('gemini:gemini-3.1-flash-lite', 'groq:openai/gpt-oss-20b') ORDER BY id"))).all()
+    variants = [{"model": m.id, "prompt_version_id": v.id, "prompt_version": v.version, "prompt_name": v.name, "label": f"{v.name} v{v.version} · {m.display_name}"} for m in models for v in versions]
+    await db.execute(text("INSERT INTO eval_runs (name, dataset_version_id, variants, config, created_by) SELECT 'Prompt v1 vs v2, Gemini vs Groq', v.id, CAST(:v AS jsonb), CAST(:c AS jsonb), 'first start' "
+                          "FROM dataset_versions v JOIN datasets d ON d.id = v.dataset_id WHERE d.name = 'refund-eligibility' AND v.version = 1"),
+                     {"v": json.dumps(variants), "c": json.dumps({"temperature": 0, "max_tokens": 1024, "schema": None, "judge_model": None, "update_routing": False})})
+
+
 async def seed() -> None:
     s = get_settings()
     async with dbm.session() as db, db.begin():
@@ -137,6 +150,7 @@ async def seed() -> None:
         if did:
             items = json.dumps(eligibility_dataset())
             await db.execute(text("INSERT INTO dataset_versions (dataset_id, version, items, content_hash) VALUES (:d,1,CAST(:i AS jsonb),:h)"), {"d": did, "i": items, "h": sha(items)})
+        await first_evaluation(db)
         for p in POLICIES:
             await db.execute(text("INSERT INTO refund_policies (category, window_days, damaged_window_days, restocking_fee_pct, refundable, text) VALUES (:a,:b,:c,:d,:e,:f) ON CONFLICT DO NOTHING"), dict(zip("abcdef", p, strict=True)))
         cols = "id customer_id product category unit_price_inr quantity returned_quantity status condition disputed ordered_days_ago delivered_days_ago scenario".split()
