@@ -5,13 +5,14 @@
 set -euo pipefail
 clients=${1:-50}; seconds=${2:-40}; workers=${3:-2}; region=${REGION:-not stated}
 cd "$(dirname "$0")/.."
-image=${IMAGE_PREFIX:-tomato-nexus}/backend:${IMAGE_TAG:-local}
-names=(bench-load bench-gateway bench-control bench-worker bench-fake bench-redis bench-pg)
+image=${IMAGE_PREFIX:-tomato-nexus}/backend:${IMAGE_TAG:-local}; web=${IMAGE_PREFIX:-tomato-nexus}/web:${IMAGE_TAG:-local}
+names=(bench-load bench-web bench-control bench-worker bench-fake bench-redis bench-pg)
+for i in $(seq "$workers"); do names+=("bench-gateway-$i"); done
 clean() { docker rm -fv "${names[@]}" >/dev/null 2>&1 || true; docker network rm bench >/dev/null 2>&1 || true; }
 trap clean EXIT; clean
 s() { openssl rand -hex 24; }
 env=(-e ENVIRONMENT=production -e DATABASE_URL=postgresql+asyncpg://nexus:bench@bench-pg:5432/nexus -e REDIS_URL=redis://bench-redis:6379/0
-  -e GATEWAY_URL=http://bench-gateway:8000 -e CONTROL_URL=http://bench-control:8001 -e AGENT_URL=http://bench-control:8001
+  -e GATEWAY_URL=http://bench-web -e CONTROL_URL=http://bench-control:8001 -e AGENT_URL=http://bench-control:8001
   -e GEMINI_BASE_URL=http://bench-fake:9900/v1beta -e GROQ_BASE_URL=http://bench-fake:9900/openai/v1 -e GEMINI_API_KEY=x -e GROQ_API_KEY=x
   -e KEY_PEPPER="$(s)" -e JWT_SECRET="$(s)" -e INTERNAL_API_KEY="tmt_sys_$(s)" -e DEMO_API_KEY="tmt_sys_$(s)" -e MCP_TOKEN="$(s)"
   -e ADMIN_EMAIL=admin@tomato.local -e ADMIN_PASSWORD="$(s)" -e WEB_CONCURRENCY="$workers"
@@ -24,10 +25,11 @@ run() { docker run --network bench "${env[@]}" "$@"; }
   for _ in $(seq 60); do docker exec bench-pg pg_isready -h localhost -U nexus && break; sleep 1; done
   run --rm "$image" sh -c "alembic upgrade head && python -m nexus.seed"
   run -d --name bench-fake "$image" uvicorn fake_upstream:app --host 0.0.0.0 --port 9900 --no-access-log
-  run -d --name bench-gateway "$image" uvicorn nexus.gateway.app:app --host 0.0.0.0 --port 8000 --workers "$workers" --no-access-log
+  for i in $(seq "$workers"); do run -d --name "bench-gateway-$i" --network-alias bench-gateway "$image" uvicorn nexus.gateway.app:app --host 0.0.0.0 --port 8000 --no-access-log; done
+  docker run -d --name bench-web --network bench -e SITE_ADDRESS=http://bench-web -e GATEWAY_HOST=bench-gateway "$web"
   run -d --name bench-control "$image" uvicorn nexus.control.app:app --host 0.0.0.0 --port 8001 --no-access-log
-  run -d --name bench-worker "$image" python -m nexus.tracing.worker
-  for u in gateway:8000/health control:8001/api/admin/health; do
+  run -d --name bench-worker --cpu-shares 256 "$image" python -m nexus.tracing.worker
+  for u in web/health control:8001/api/admin/health; do
     for _ in $(seq 60); do docker exec bench-control python -c "import urllib.request as u; u.urlopen('http://bench-$u', timeout=4)" 2>/dev/null && break; sleep 1; done
   done
 } >&2

@@ -26,6 +26,7 @@ from ..redis_client import redis
 
 log = logging.getLogger("nexus.worker")
 GROUP, MAX_DELIVERIES = "workers", 5
+BATCH_WAIT_S = 0.25  # lets events gather, so a busy moment costs a few large writes instead of many small ones
 QUIET_AFTER_S = 330  # longer than the 5-minute lease of an evaluation, so one that a restart interrupted is picked up again
 TRACE_COLS = ("request_id parent_id team_id api_key_id traffic requested_model provider model routing_policy stream status error_code input_tokens output_tokens usage_source cost_inr latency_ms overhead_ms "
               "ttft_ms cache fallback_used chaos_injected chaos_target pii_count pii_types guardrail schema_result prompt_name prompt_version experiment_id variant simulated spans decision attempts created_at").split()
@@ -139,6 +140,18 @@ class Worker:
         else:
             await self.process(mid, f, n)
 
+    async def store_traces(self, msgs: list) -> bool:
+        """Stores many traces in one transaction. If any of them is bad, nothing is stored and each is handled alone."""
+        self.touch()
+        try:
+            rows = [trace_params(json.loads(f["data"])) for _, f in msgs]
+            async with session() as db, db.begin():
+                await db.execute(_INSERT, rows)
+        except Exception:  # noqa: BLE001
+            return False
+        await redis().xack(self.s.trace_stream, GROUP, *[mid for mid, _ in msgs])
+        return True
+
     async def consume(self) -> None:
         while not self.stop.is_set():
             try:
@@ -146,8 +159,14 @@ class Worker:
                 while not self.stop.is_set():
                     res = await redis().xreadgroup(GROUP, self.name, {self.s.trace_stream: ">"}, count=100, block=800)
                     for _, msgs in (res.items() if isinstance(res, dict) else res or []):
-                        for m in msgs[0] if msgs and isinstance(msgs[0], list) else msgs:
-                            await self.dispatch(m[0], m[1])
+                        batch = msgs[0] if msgs and isinstance(msgs[0], list) else msgs
+                        traces = [m for m in batch if m[1].get("kind") == "trace"]
+                        stored = await self.store_traces(traces) if len(traces) > 1 else False
+                        for m in batch:
+                            if not (stored and m[1].get("kind") == "trace"):
+                                await self.dispatch(m[0], m[1])
+                    if res:
+                        await self.sleep(BATCH_WAIT_S)
             except Exception as e:  # noqa: BLE001
                 log.warning("consumer paused: %s", type(e).__name__)
                 await asyncio.sleep(1)

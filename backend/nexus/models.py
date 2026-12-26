@@ -256,7 +256,8 @@ class CacheEntry(Base):
     query_hash: Mapped[str] = mapped_column(String(64))
     guard: Mapped[str] = mapped_column(String(200), server_default="")  # numbers and negations that must match exactly
     query_preview: Mapped[str] = mapped_column(String(160))
-    embedding = mapped_column(Vector(EMBED_DIM), nullable=False)
+    embedding = mapped_column(Vector(EMBED_DIM))  # filled when a similar question first arrives
+    question: Mapped[str | None] = mapped_column(Text)  # kept only until the embedding exists
     response: Mapped[dict]
     provider: Mapped[str] = mapped_column(String(40))
     model: Mapped[str] = mapped_column(String(120))

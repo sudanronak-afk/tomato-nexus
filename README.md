@@ -88,7 +88,7 @@ Create the Gemini key in a project **without billing**, so usage can never be ch
 | `TOMATO_EVAL_HOOKS_ENABLED` | `true` exposes `/api/eval/*`. `false` removes those routes |
 | `PUBLIC_DEMO_ENABLED` | Allows the read-only demo sign-in |
 | `SITE_ADDRESS` | Host name for automatic HTTPS |
-| `GATEWAY_WORKERS` | Gateway processes. Use one per CPU core, leaving one core for the database |
+| `GATEWAY_WORKERS` | Gateway containers, one process each. Each request goes to the least busy one. Use one per CPU core |
 | `USD_INR_RATE` | First exchange rate. Later changes are made in the dashboard |
 
 `backend/nexus/config.py` lists every setting, including timeouts and circuit-breaker limits.

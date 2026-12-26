@@ -1,5 +1,6 @@
 """Gateway service (data plane). Runs and scales independently of the dashboard and control plane."""
 import asyncio
+import gc
 import logging
 import time
 import uuid
@@ -27,6 +28,10 @@ log = logging.getLogger("nexus.gateway")
 async def lifespan(app: FastAPI):
     app.state.gw = Gateway()
     await app.state.gw.start()
+    # Start-up objects live forever, so the garbage collector need not scan them. Rarer full scans mean fewer pauses under load.
+    gc.collect()
+    gc.freeze()
+    gc.set_threshold(20_000, 20, 50)
     yield
     await app.state.gw.stop()
     await redis_client.dispose()

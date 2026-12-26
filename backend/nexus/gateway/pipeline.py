@@ -42,6 +42,7 @@ from .schemas import ChatRequest, NCall, NMessage, NRequest, NResponse, StreamEv
 from .state import State, TeamCtx
 
 ZERO = Decimal(0)
+SNAPSHOT_TTL_S = 0.1
 GROUP = re.compile(r"^[A-Za-z0-9_.:\-]{1,80}$")
 _PACIFIC = ZoneInfo("America/Los_Angeles")
 
@@ -137,6 +138,7 @@ class Gateway:
         self.providers: dict[str, Provider] = build_providers(self.client)
         self.state = State()
         self.local = LocalWindow()
+        self.snap: tuple[float, list[str], list[tuple]] | None = None
         self.emitter = Emitter()
         self.bg: set[asyncio.Task] = set()
         self.counters = {"requests": 0, "errors": 0, "rate_limiter_fallback": 0, "inflight_streams": 0}
@@ -249,6 +251,15 @@ class Gateway:
         return None
 
     async def _snapshot(self, models: list[dict]) -> list[tuple]:
+        """Live health and quota of every model. Requests within 100 ms share one read, which matters only under load."""
+        ids = [m["id"] for m in models]
+        if self.snap and self.snap[1] == ids and time.monotonic() - self.snap[0] < SNAPSHOT_TTL_S:
+            return self.snap[2]
+        rows = await self._read_snapshot(models)
+        self.snap = (time.monotonic(), ids, rows)
+        return rows
+
+    async def _read_snapshot(self, models: list[dict]) -> list[tuple]:
         now = datetime.now(UTC)
         minute = int(now.timestamp() // 60)
         try:
@@ -370,9 +381,14 @@ class Gateway:
 
     def _transition(self, t: breaker.Transition | None) -> None:
         if t:
+            self.snap = None
             self.emitter.emit("health", {"id": str(uuid.uuid4()), "model_id": t.model_id, "from_state": t.from_state, "to_state": t.to_state, "reason": t.reason[:200], "created_at": datetime.now(UTC).isoformat()})
 
     async def _count_quota(self, r: dict) -> None:
+        if self.snap and r["id"] in self.snap[1]:  # this process sees its own calls at once
+            i = self.snap[1].index(r["id"])
+            cb, perf, rpm, rpd, cool = self.snap[2][i]
+            self.snap[2][i] = (cb, perf, int(rpm or 0) + 1, int(rpd or 0) + 1, cool)
         minute = int(time.time() // 60)
         m = {"id": r["id"], "provider": r["provider"]}
         try:
@@ -459,8 +475,8 @@ class Gateway:
         except Exception:  # noqa: BLE001
             pass
 
-    @staticmethod
-    async def _cooldown(model_id: str, retry_after: float | None) -> None:
+    async def _cooldown(self, model_id: str, retry_after: float | None) -> None:
+        self.snap = None
         try:
             await redis().set(f"cool:{model_id}", "1", px=int(min(max(retry_after or 15, 1), 3600) * 1000))
         except Exception:  # noqa: BLE001

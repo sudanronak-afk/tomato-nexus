@@ -53,7 +53,8 @@ services:
 
   gateway:
     <<: *backend
-    command: ["sh", "-c", "exec uvicorn nexus.gateway.app:app --host 0.0.0.0 --port 8000 --workers ${GATEWAY_WORKERS:-2} --no-access-log --timeout-graceful-shutdown 25"]
+    command: ["uvicorn", "nexus.gateway.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--timeout-graceful-shutdown", "25"]
+    deploy: { replicas: "${GATEWAY_WORKERS:-2}" } # one process each; the web server sends a request to the least busy one
     stop_grace_period: 30s
     depends_on: *after
     healthcheck: { <<: *probe, test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"] }
@@ -74,6 +75,7 @@ services:
   worker:
     <<: *backend
     command: ["python", "-m", "nexus.tracing.worker"]
+    cpu_shares: 256 # a quarter of the normal weight: background work yields to requests when the processor is full
     environment: { <<: *env, GEMINI_API_KEY: "", GROQ_API_KEY: "" }
     stop_grace_period: 15s
     depends_on: *after
