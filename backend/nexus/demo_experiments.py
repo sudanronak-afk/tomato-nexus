@@ -10,7 +10,7 @@ from .db import session
 from .gateway.state import bump_epoch
 
 TESTS = [("Flash-Lite 3.1 or 3.5 for the demo team", "ab", "gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite", 50),
-         ("GPT-OSS 20B in the shadow of the demo team", "shadow", None, "groq:openai/gpt-oss-20b", 50)]
+         ("Qwen 3.8 in the shadow of the demo team", "shadow", None, "groq:qwen/qwen3.8-27b", 50)]
 
 
 async def main() -> None:
