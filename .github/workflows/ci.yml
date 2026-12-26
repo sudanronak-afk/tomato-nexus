@@ -37,6 +37,7 @@ jobs:
   stack:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env: { HTTPS_PORT: "8443" }  # port 443 is sometimes taken on GitHub's runners
     steps:
       - uses: actions/checkout@v4
       - run: ./deploy/setup.sh

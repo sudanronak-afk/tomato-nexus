@@ -85,7 +85,7 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
       ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
-    ports: ["80:80", "443:443", "443:443/udp"]
+    ports: ["80:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
     volumes: ["caddydata:/data", "caddyconfig:/config"]
     depends_on: { gateway: { condition: service_healthy }, control: { condition: service_healthy } }
     healthcheck: { <<: *probe, test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"] }
