@@ -14,6 +14,35 @@ Tomato Nexus is an OpenAI-compatible AI gateway for a company with many product 
 
 *The screenshots show a development machine with simulated providers. The dashboard labels such traffic "Simulated" itself.*
 
+## Test logins
+
+| To try | Login |
+|---|---|
+| Dashboard, all 14 pages | None. Choose **Open the demo** on the [live site](https://tomato-ai-strategy.32-237-35-164.sslip.io). Settings are read-only |
+| Refund agent | None. The demo is signed in as sample customer `CUST-1`. Orders `ORD-1001` to `ORD-1008` cover the scenarios, and `ORD-2001` belongs to another customer |
+| Gateway API | Create your own team and key: `curl -X POST https://tomato-ai-strategy.32-237-35-164.sslip.io/api/eval/team` |
+| Administrator | Not published, because it can change the live site. Locally, `deploy/setup.sh` creates one in `.env` |
+
+## Feature status
+
+| Feature | Status | Checked with real providers on the live site |
+|---|---|---|
+| OpenAI-compatible API, streaming, tool calls | Done | Yes |
+| Routing policies, fallback, chaos header | Done | Yes |
+| Circuit breaker | Done | Drill on the Provider Health page. Real outages only in automated tests |
+| Budgets, rate limits, spend ledger | Done | Yes |
+| Semantic cache | Done | Yes |
+| PII redaction, blocked topics | Done | Yes |
+| JSON-schema validation and one repair | Done | Validation yes. Repair only in automated tests |
+| Prompt versions, promotion, rollback | Done | Promotion and rollback only in automated tests |
+| Evaluations, prompt v1 and v2 on Gemini and Groq | Done | Yes |
+| Asynchronous traces and dashboard | Done | Yes |
+| Refund agent | Done | Yes |
+| Bonus: MCP server, A/B routing, shadow traffic, Hindi PII | Done | Yes |
+| 50 streams with p95 overhead under 50 ms | **Partly** | Met on a 4-core machine. Missed on the 2-core live server, see [Performance](#performance) |
+
+[PROJECT_STATUS.md](PROJECT_STATUS.md) links the test runs.
+
 ## The problem
 
 Forty teams call five providers on their own. Spending is unpredictable, one provider outage reaches customers, personal data ends up in logs, prompts live in code, and nobody can compare models or see the whole picture.
@@ -49,7 +78,7 @@ flowchart LR
   AG --> PG
 ```
 
-[docs/architecture.md](docs/architecture.md) explains each service, the request path, the database and the trade-offs.
+[ARCHITECTURE.md](ARCHITECTURE.md) explains each service, the request path, the data model and the trade-offs.
 
 ## Technology
 
@@ -155,6 +184,20 @@ The suite starts the real services as separate processes and calls them over HTT
 |---|---|
 | ![Providers](docs/screenshots/providers.png) | ![Agent](docs/screenshots/agent.png) |
 
+## AI usage log
+
+This project was built with an AI coding assistant, Claude Code with the Claude Opus 5.6 model. Every commit names it as co-author.
+
+| Date | What the AI did | What the project owner did |
+|---|---|---|
+| 24 December | Evaluated the brief and compared hosting. Wrote the gateway, control plane, worker, refund agent, dashboard, tests, containers and documentation | Provided the requirements and set the limits: no cost and no payment card |
+| 25 December | Prepared the first deployment and the live checks | Created the provider and hosting accounts, entered the keys and deployed |
+| 26 December | Moved the site to AWS, tested it against the brief, and fixed the semantic cache and the gateway speed | Chose to move hosts, opened the AWS account, entered the keys, asked for the full test and the speed work, and requested simpler page names |
+
+- AI-written code was checked by automated tests, by acceptance tests on the live site and by load tests. Failures are recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md) and [benchmark results](docs/benchmark-results.md).
+- API keys were typed by the owner directly on the servers and were never given to the AI.
+- The running product uses Gemini and Groq models, and a local MiniLM model for embeddings.
+
 ## Limits and next steps
 
 - Free provider quotas are small, about 100 requests a day for each Groq model. The gateway handles 50 streams at once, but the free providers will not.
@@ -166,4 +209,4 @@ The suite starts the real services as separate processes and calls them over HTT
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [API reference](docs/api-reference.md) · [Deployment](docs/deployment.md) · [Security](docs/security.md) · [Failure scenarios](docs/failure-scenarios.md) · [Benchmarks](docs/benchmark-results.md) · [Contributing](docs/contributing.md) · [Walkthrough questions](docs/walkthrough.md) · [Status](PROJECT_STATUS.md)
+[Architecture](ARCHITECTURE.md) · [API reference](docs/api-reference.md) · [Deployment](docs/deployment.md) · [Security](docs/security.md) · [Failure scenarios](docs/failure-scenarios.md) · [Benchmarks](docs/benchmark-results.md) · [Contributing](docs/contributing.md) · [Walkthrough questions](docs/walkthrough.md) · [Status](PROJECT_STATUS.md)

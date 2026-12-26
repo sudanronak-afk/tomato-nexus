@@ -1,5 +1,28 @@
 # Architecture
 
+## Diagram
+
+```mermaid
+flowchart LR
+  Teams["Team applications"] --> Caddy
+  Browser --> Caddy["Caddy: HTTPS and dashboard files"]
+  Caddy --> GW["Gateway :8000"]
+  Caddy --> CP["Control plane and MCP :8001"]
+  Caddy --> AG["Refund agent :8002"]
+  AG --> GW
+  CP --> GW
+  GW --> Gemini
+  GW --> Groq
+  GW <--> PG[("PostgreSQL + pgvector")]
+  GW <--> R[("Redis")]
+  R -- "trace stream" --> W["Worker"]
+  W --> PG
+  CP --> PG
+  AG --> PG
+```
+
+The hot path is Caddy, the gateway, PostgreSQL, Redis and one provider. It ends when the last token and the ledger entry are written. Traces, evaluations, shadow requests and the dashboard are outside it.
+
 ## Services
 
 | Service | Responsibility | If it stops |
@@ -94,6 +117,46 @@ The gateway never waits. Delivery is **at most once** up to Redis and **at least
 | Prompts | `prompts`, `prompt_versions`, `prompt_activations`, `prompt_permissions` |
 | Quality | `datasets`, `dataset_versions`, `eval_runs`, `eval_results`, `experiments`, `shadow_results` |
 | Refund agent | `orders`, `refund_policies`, `agent_sessions`, `agent_messages`, `refund_confirmations`, `refunds` |
+
+The main links between them. Every tenant table carries `team_id`, and deleting a team removes its rows.
+
+```mermaid
+erDiagram
+  teams ||--o{ api_keys : has
+  teams ||--o{ budget_periods : "is limited by"
+  teams ||--o{ reservations : holds
+  teams ||--o{ ledger : spends
+  teams ||--o{ traces : produces
+  teams ||--o{ cache_entries : owns
+  teams ||--o{ prompt_permissions : "is granted"
+  teams |o--o{ experiments : runs
+  experiments ||--o{ shadow_results : records
+  provider_models ||--o{ model_prices : "is priced by"
+  prompts ||--o{ prompt_versions : has
+  prompts ||--o{ prompt_activations : logs
+  prompts ||--o{ prompt_permissions : "is shared by"
+  prompt_versions ||--o{ prompt_activations : "is made active by"
+  datasets ||--o{ dataset_versions : has
+  dataset_versions ||--o{ eval_runs : "is tested in"
+  eval_runs ||--o{ eval_results : contains
+  agent_sessions ||--o{ agent_messages : contains
+  agent_sessions ||--o{ refund_confirmations : "asks for"
+  agent_sessions |o--o{ refunds : starts
+```
+
+## Trade-offs
+
+| Decision | What we gain | What we give up |
+|---|---|---|
+| Reserve money in PostgreSQL before each call, not in Redis | A budget cannot be overspent, and the ledger is always right | One database write in the hot path. Without the database the gateway refuses requests |
+| Traces go through a queue and may be dropped | A slow or stopped trace store never slows a customer | A trace can be lost when Redis is down. Drops are counted |
+| The cache needs matching words as well as similar meaning | No wrong answer on our 34 look-alike questions | 5 of 24 true paraphrases are missed and cost a provider call |
+| Fallback only before the first token | A stream never mixes two models | A provider that fails in the middle of a stream ends that request with an error |
+| A 429 starts a cooldown and does not open the circuit | A busy provider is not treated as a broken one | Two mechanisms to understand |
+| Embeddings run inside the gateway | No question leaves for an embedding service, and it is free | They use gateway CPU |
+| Provider health is read at most every 100 ms per process | Less work per request | A choice can rest on a reading that is 100 ms old. Circuit changes made by the same process apply at once |
+| One package and one image for all Python services | One release and no duplicated models | A change to one service rebuilds all of them |
+| One server with Docker Compose | Free, simple and always on | If the machine stops, the service stops |
 
 ## What breaks first at ten times the traffic
 
