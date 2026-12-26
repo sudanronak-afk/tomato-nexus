@@ -1,9 +1,8 @@
 name: Uptime
-# Checks the public site every 30 minutes and wakes it if the free host has stopped it. The service keeps itself awake in between.
-# No checks from 20:30 to 00:30 UTC (2 AM to 6 AM in India): the site sleeps then, to save the host's free hours.
+# Checks the public site every 30 minutes, day and night.
 # A failed run sends GitHub's normal failure email to the repository owner.
 on:
-  schedule: [{ cron: "40 0 * * *" }, { cron: "7,37 1-19 * * *" }]
+  schedule: [{ cron: "7,37 * * * *" }]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
@@ -11,9 +10,9 @@ jobs:
     if: github.repository == 'sudanronak-afk/tomato-nexus' || vars.SITE_ADDRESS != ''
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    env: { SITE: "${{ vars.SITE_ADDRESS || 'tomato-nexus.onrender.com' }}" }
+    env: { SITE: "${{ vars.SITE_ADDRESS || '32-237-35-164.sslip.io' }}" }
     steps:
-      # Only paths that leave the database asleep. After a stop, Render can answer 502 for a few minutes.
+      # Retries for about 6 minutes, longer than a restart of the server takes.
       - run: |
           for path in /health /api/admin/health /api/agent/health /; do
             curl -fsS --retry 25 --retry-delay 15 --retry-all-errors -m 60 -o /dev/null "https://$SITE$path" && echo "ok $path"

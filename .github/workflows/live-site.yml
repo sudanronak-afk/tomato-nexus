@@ -3,7 +3,7 @@ name: Live site check
 on:
   workflow_dispatch:
     inputs:
-      url: { description: Address of the deployment, default: "https://tomato-nexus.onrender.com" }
+      url: { description: Address of the deployment, default: "https://32-237-35-164.sslip.io" }
       providers: { description: Send requests to the real providers, type: boolean, default: true }
 permissions: { contents: read }
 jobs:

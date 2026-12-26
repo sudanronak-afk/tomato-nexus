@@ -18,6 +18,6 @@
 | Bad trace event | Moved to `dead_letters`. Later events continue | Tested |
 | Gateway process is killed | Docker restarted it, and it was healthy again within 12 seconds. Open streams are cut. Reserved money is released after three minutes | Restart rehearsed |
 | New release is unhealthy | `deploy/release.sh` returns to the previous version. Database changes are not undone, so migrations must stay compatible with the previous version | Rehearsed with a gateway that could not start |
-| Free host puts the service to sleep | Queued traces are stored first. The next visitor waits while it starts. Regular visits to `/health` keep it awake outside the nightly pause | Tested |
+| Free host puts the service to sleep | Queued traces are stored first. The next visitor waits while it starts. Regular visits to `/health` can keep it awake | Tested |
 | Free database drops idle connections | Each connection is checked before use, so requests succeed | Rehearsed |
 | Machine is lost | Start a new one and restore the latest backup copy. See [deployment](deployment.md) | Database restore rehearsed |

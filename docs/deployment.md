@@ -3,7 +3,7 @@
 | | Free, no payment card | One server |
 |---|---|---|
 | Where | [Render](https://render.com) web service and [Neon](https://neon.com) database | Any Linux machine with Docker |
-| Always on | Awake from 6 AM to 2 AM India time until January 31. Asleep in between | Yes |
+| Always on | No. Sleeps after 15 idle minutes unless `KEEP_AWAKE_UNTIL` is set | Yes |
 | 50 streams under 50 ms overhead | No | Yes with 4 cores. No with 2 |
 | Files | `render.yaml`, `deploy/free/` | `compose.yaml`, `deploy/` |
 
@@ -21,15 +21,15 @@ All services run in one process here (`nexus/allinone.py`) with a private Redis.
 
 | Limit | Effect |
 |---|---|
-| Render: sleeps after 15 minutes without visitors | The site visits its own `/health` every 10 minutes, which prevents this. During the nightly pause the next visitor waits about a minute. Once, after a day asleep, Render answered 502 for about 3 minutes first |
-| Render: 750 running hours a month for the whole workspace | Shared with any other free service there. All of them stop when it is used up. The nightly pause leaves about 120 hours a month for the others |
+| Render: sleeps after 15 minutes without visitors | With `KEEP_AWAKE_UNTIL` set, the site visits its own `/health` every 10 minutes, which prevents this until that date. Otherwise the next visitor waits about a minute. Once, after a day asleep, Render answered 502 for about 3 minutes first |
+| Render: 750 running hours a month for the whole workspace | Shared with any other free service there. All of them stop when it is used up. The nightly pause in `KEEP_AWAKE_PAUSE_UTC` leaves about 120 hours a month for the others |
 | Render: 512 MB of memory and a small share of a CPU | Memory peaks near 175 MB. Speed is the limit: see [benchmarks](benchmark-results.md) |
 | Neon: 100 compute hours a month, or 400 hours at 0.25 CU | The database sleeps after 5 idle minutes. Background jobs stop about 5 minutes after the last request so that it can. If the allowance runs out, the platform answers 503 until the next month |
 | Neon: 1 GB of storage | Far more than 45 days of demo traffic |
 | Redis is inside the container | Rate limits and circuit states start again after a restart. Queued traces are stored before a normal stop, but a crash can lose the last few |
 | No nightly backup | Neon can restore the last 6 hours. For a copy, run `pg_dump "<connection string>" -Fc -f nexus.dump` |
 
-`KEEP_AWAKE_UNTIL` and `KEEP_AWAKE_PAUSE_UTC` in `deploy/free/Dockerfile` control the visits. Render [describes](https://render.com/articles/do-render-apps-sleep-or-have-cold-starts) this effect of regular traffic and its cost in hours. The **Uptime** workflow wakes the site if it stopped anyway.
+`KEEP_AWAKE_UNTIL` and `KEEP_AWAKE_PAUSE_UTC` in `deploy/free/Dockerfile` control the visits. Render [describes](https://render.com/articles/do-render-apps-sleep-or-have-cold-starts) this effect of regular traffic and its cost in hours. Keeping it awake is switched off now, because the live site runs on AWS.
 
 ## One server
 
@@ -85,7 +85,7 @@ The administrator password is generated on the server: `grep ADMIN_ ~/tomato-nex
 | Database backup | Every night at 02:30 India time, kept for 7 days in `backups/` |
 | Trace clean-up | Worker removes traces older than 45 days |
 | Log size | At most 30 MB for each service |
-| Outage alert | The **Uptime** workflow checks every 30 minutes, except from 2 AM to 6 AM India time. GitHub emails the owner when it fails |
+| Outage alert | The **Uptime** workflow checks every 30 minutes. GitHub emails the owner when it fails |
 
 ### Common tasks
 
