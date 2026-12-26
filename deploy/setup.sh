@@ -12,6 +12,6 @@ put INTERNAL_API_KEY "tmt_sys_$(rnd 24)"; put DEMO_API_KEY "tmt_sys_$(rnd 24)"; 
 put ADMIN_EMAIL "admin@tomato.local"; put ADMIN_PASSWORD "$(rnd 12)"
 put TOMATO_EVAL_HOOKS_ENABLED true; put PUBLIC_DEMO_ENABLED true
 force GEMINI_API_KEY "${GEMINI_API_KEY:-}"; force GROQ_API_KEY "${GROQ_API_KEY:-}"
-force SITE_ADDRESS "${SITE_ADDRESS:-}"; force ACME_EMAIL "${ACME_EMAIL:-}"
+force SITE_ADDRESS "${SITE_ADDRESS:-}"
 force IMAGE_PREFIX "${IMAGE_PREFIX:-}"; force IMAGE_TAG "${IMAGE_TAG:-}"
 echo ".env is ready. The administrator password is in that file, on this machine only."

@@ -1,5 +1,4 @@
 {
-	email {$ACME_EMAIL}
 	servers {
 		# Streams can be long, but a client must send its request promptly.
 		timeouts {
