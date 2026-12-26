@@ -78,7 +78,7 @@ class Settings(BaseSettings):
 
     embed_model_dir: str = "models/all-MiniLM-L6-v2"
     embed_threads: int = 1
-    cache_default_threshold: float = 0.87
+    cache_default_threshold: float = 0.72
     cache_default_ttl_s: int = 3600
     topic_similarity_threshold: float = 0.52
 

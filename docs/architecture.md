@@ -70,10 +70,10 @@ Before a call, `nexus_reserve` checks the monthly, daily and token limits and ho
 
 A request is eligible only if it is a single question with no tools, personal data, personal wording or time-sensitive words. The lookup is limited to the same team, prompt version, system prompt, settings and output schema. Then two checks must both pass:
 
-- embedding similarity above the team's threshold (default 0.87)
-- the same content words, numbers and negations
+- embedding similarity above the team's threshold (default 0.72)
+- the same content words, kind of question ("how do I" is not "can I"), numbers and negations, after folding a short list of synonyms
 
-The second check exists because we measured opposite questions above the threshold: "open/closed on Sunday" 0.94, "Sunday/Monday" 0.93. The embedding model is all-MiniLM-L6-v2, quantised to int8 and run inside the gateway, so no question is sent to an embedding service.
+The second check does most of the work, because we measured opposite questions with high similarity: "open/closed on Sunday" 0.94, "Sunday/Monday" 0.93. On our list of 24 paraphrases and 34 look-alike questions, 19 paraphrases hit and no look-alike does. An unrecognised paraphrase is only a miss, which is safe. The embedding model is all-MiniLM-L6-v2, quantised to int8 and run inside the gateway, so no question is sent to an embedding service.
 
 ## Traces
 

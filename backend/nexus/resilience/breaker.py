@@ -4,6 +4,7 @@ CLOSED -> OPEN when the rolling window has enough requests and too many failures
 OPEN -> HALF_OPEN after the open duration, admitting a limited number of probes.
 HALF_OPEN -> CLOSED after enough consecutive successes, or back to OPEN on any failure.
 """
+import uuid
 from dataclasses import dataclass
 
 from ..config import get_settings
@@ -101,3 +102,34 @@ def effective_state(h: dict, now: float) -> str:
     if state == OPEN and now - float(h.get("opened_at") or 0) >= get_settings().cb_open_s:
         return HALF_OPEN
     return state
+
+
+async def drill() -> list[dict]:
+    """Drives the production breaker through a full cycle on a throwaway key, so no real provider is affected.
+
+    The only liberty is time: instead of waiting for the open duration, the opening time is moved back by that long."""
+    s, mid, steps = get_settings(), f"drill:{uuid.uuid4().hex}", []
+    key = _keys(mid)[0]
+
+    async def step(event: str, admitted: bool | None = None) -> None:
+        steps.append({"event": event, "admitted": admitted, "state": await redis().hget(key, "state") or CLOSED})
+
+    try:
+        while len(steps) < 50:
+            admitted, _ = await admit(mid)
+            if not admitted:
+                await step("Request refused without calling the provider", False)
+                break
+            await record(mid, False, "drill")
+            await step("Request sent, provider failed", True)
+        await redis().hincrby(key, "opened_at", -s.cb_open_s)
+        for n in range(s.cb_recovery_successes):
+            admitted, _ = await admit(mid)
+            if n == 0:
+                await step(f"{s.cb_open_s} seconds pass, one probe is let through", admitted)
+                await step("A second request during the probe", (await admit(mid))[0])
+            await record(mid, True)
+            await step(f"Probe {n + 1} succeeds", True)
+        return steps
+    finally:
+        await redis().delete(*_keys(mid))

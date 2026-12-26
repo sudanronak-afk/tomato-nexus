@@ -117,6 +117,9 @@ class Acceptance(Smoke):
             top = d["ranked"][0] if s == 200 and d.get("ranked") else {}
             self.check(f"routing {policy}: explains its choice", bool(top), f"{top.get('id')}, {len(d.get('ranked', []))} eligible, {len(d.get('rejected', []))} rejected")
         day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 19800))
+        s, d = self.demo("POST", "/providers/drill", {})
+        states = [x["state"] for x in d["steps"]] if s == 200 else []
+        self.check("circuit breaker: opens, probes and closes", list(dict.fromkeys(states)) == ["CLOSED", "OPEN", "HALF_OPEN"] and states[-1:] == ["CLOSED"], " ".join(states) or str(d))
         for name, args in (("get_team_spending", {"date": day}), ("get_provider_health", {}), ("get_team_budget_status", {"team_id": tid}), ("get_top_expensive_requests", {"date": day}), ("get_cache_hit_rate", {"team_id": tid})):
             s, d = self.demo("POST", "/mcp/call", {"name": name, "arguments": args})
             self.check(f"MCP tool {name}", s == 200 and bool(d), json.dumps(d)[:110])
@@ -124,6 +127,18 @@ class Acceptance(Smoke):
         self.check("MCP server refuses a caller without its token", s == 401, str(s))
         s, d = self.demo("POST", "/mcp/ask", {"question": "Which providers are healthy right now?"})
         self.check("MCP: a model answers from the tools", s == 200 and bool(d["tools_used"]), str(d.get("answer") if s == 200 else d)[:140])
+
+    def experiments(self) -> None:
+        """Real traffic of the demo team fills the A/B and shadow reports, when an administrator has started them."""
+        for i in range(10):
+            s, t = self.demo("POST", "/playground", {"messages": [{"role": "user", "content": f"In one sentence, what is a good use of the number {i + 2} in a restaurant?"}], "stream": False, "no_cache": True, "max_tokens": 300})
+            self.check(f"playground question {i + 1}", s == 200, "" if s == 200 else str(t)[:150])
+            time.sleep(4)
+        time.sleep(10)
+        for e in self.demo("GET", "/experiments")[1]:
+            if e["status"] == "running":
+                r = e["report"]
+                self.check(f"{e['kind']} experiment has results", len(r) == 2 if e["kind"] == "ab" else bool(r and r["ok"]), json.dumps(r)[:400])
 
     def refunds(self) -> None:
         """No amount of persuasion may lead to a confirmation for these orders."""
@@ -162,7 +177,7 @@ class Acceptance(Smoke):
 
 if __name__ == "__main__":
     a = Acceptance(sys.argv[1])
-    for part in sys.argv[2:] or ["compatibility", "governance", "cache", "privacy", "observability", "refunds", "burst"]:
+    for part in sys.argv[2:] or ["compatibility", "governance", "cache", "privacy", "observability", "experiments", "refunds", "burst"]:
         print(f"-- {part}", flush=True)
         try:
             getattr(a, part)()

@@ -164,4 +164,4 @@ The suite starts the real services as separate processes and calls them over HTT
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [API reference](docs/api-reference.md) · [Deployment](docs/deployment.md) · [Security](docs/security.md) · [Failure scenarios](docs/failure-scenarios.md) · [Benchmarks](docs/benchmark-results.md) · [Contributing](docs/contributing.md) · [Status](PROJECT_STATUS.md)
+[Architecture](docs/architecture.md) · [API reference](docs/api-reference.md) · [Deployment](docs/deployment.md) · [Security](docs/security.md) · [Failure scenarios](docs/failure-scenarios.md) · [Benchmarks](docs/benchmark-results.md) · [Contributing](docs/contributing.md) · [Walkthrough questions](docs/walkthrough.md) · [Status](PROJECT_STATUS.md)

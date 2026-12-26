@@ -252,6 +252,14 @@ async def test_duplicate_trace_events_are_stored_once_and_bad_ones_dead_lettered
     assert len(pg.query("SELECT 1 FROM traces WHERE request_id = %s", rid)) == 1
 
 
+async def test_circuit_drill_runs_a_full_cycle_and_leaves_health_alone(viewer):
+    before = {m["id"]: m["circuit"] for m in (await viewer.get("/providers")).json()["models"]}
+    d = (await viewer.post("/providers/drill", json={})).json()
+    assert [s["state"] for s in d["steps"]] == ["CLOSED"] * 4 + ["OPEN"] * 2 + ["HALF_OPEN"] * 3 + ["CLOSED"]
+    assert [s["admitted"] for s in d["steps"]] == [True] * 5 + [False, True, False, True, True]
+    assert {m["id"]: m["circuit"] for m in (await viewer.get("/providers")).json()["models"]} == before
+
+
 # --- guardrail tester, cache, playground, MCP --------------------------------
 async def test_guardrail_tester_and_cache_admin(viewer, admin, api):
     r = (await viewer.post("/guardrails/test", json={"text": "PAN ABCPE1234F, call 98765 43210 about lottery", "blocked_topics": ["lottery"]})).json()

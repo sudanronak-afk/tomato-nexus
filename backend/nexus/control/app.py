@@ -30,6 +30,7 @@ from ..mcp.server import build
 from ..privacy.pii import Redactor, detect
 from ..privacy.topics import lexical_match
 from ..redis_client import redis
+from ..resilience import breaker
 from ..routing.engine import POLICIES, Needs, decide
 from ..security import display_prefix, hash_key, issue_session, new_api_key, read_session, same
 from . import queries as q
@@ -724,6 +725,14 @@ async def stop_experiment(eid: uuid.UUID, u: User = Depends(admin)):
     return {}
 
 
+@r.post("/providers/drill")
+async def circuit_drill(request: Request):
+    """Shows the real breaker opening and closing. It uses a throwaway key, so provider health and traffic are untouched."""
+    await demo_guard(request)
+    s = get_settings()
+    return {"steps": await breaker.drill(), "rules": {"window_s": s.cb_window_s, "min_requests": s.cb_min_requests, "failure_threshold": s.cb_failure_threshold, "open_s": s.cb_open_s, "recovery_successes": s.cb_recovery_successes}}
+
+
 # --- playground ----------------------------------------------------------------------------------
 class Play(BaseModel):
     model_config = Body
@@ -745,7 +754,7 @@ async def playground(body: Play, request: Request):
     """Sends a real request through the public gateway with the demo team's key, which never reaches the browser."""
     await demo_guard(request)
     s = get_settings()
-    h = {"Authorization": f"Bearer {s.demo_api_key}", "X-Tomato-Trace-Group": "playground"}
+    h = {"Authorization": f"Bearer {s.demo_api_key}", "X-Tomato-Trace-Group": f"playground:{hashlib.sha256(json.dumps(body.messages[0]).encode()).hexdigest()[:12]}"}  # one conversation keeps one experiment variant
     if body.chaos:
         h["X-Tomato-Chaos"] = f"fail-provider={body.chaos}"
     if body.no_cache:

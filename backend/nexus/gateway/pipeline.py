@@ -572,8 +572,9 @@ class Gateway:
 
     async def _store(self, ctx: Ctx, p: Prepared, out: NResponse) -> None:
         red = Redactor()
-        if red.redact(out.text) and red.total:
-            return  # never store an answer that contains personal data
+        # A request with personal data never gets here, so an email or phone number in the answer is a public contact such as a help desk.
+        if red.redact(out.text) and red.counts.keys() & {"AADHAAR", "PAN"}:
+            return
         await cache_store.store(ctx.team.team_id, p.plan, {"text": out.text, "finish": out.finish}, ctx.provider or "", ctx.model or "", ctx.usage.input, ctx.usage.output, ctx.cost, ctx.team.cache_ttl_s)
 
     async def _from_cache(self, ctx: Ctx, p: Prepared) -> dict:

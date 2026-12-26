@@ -61,7 +61,7 @@ class Team(Base):
     routing_weights: Mapped[dict | None]
     cache_enabled: Mapped[bool] = mapped_column(Boolean, server_default="true")
     cache_ttl_s: Mapped[int] = mapped_column(Integer, server_default="3600")
-    cache_threshold: Mapped[float] = mapped_column(Float, server_default="0.87")
+    cache_threshold: Mapped[float] = mapped_column(Float, server_default="0.72")
     created_at: Mapped[datetime] = now()
     __table_args__ = (
         CheckConstraint("routing_policy in ('CHEAPEST','FASTEST','BEST_QUALITY','BALANCED')", name="ck_team_policy"),

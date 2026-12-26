@@ -8,7 +8,7 @@ import { Badge, Button, Dialog, Empty, Field, health, Input, Load, Page, Panel, 
 const caps: Record<string, string> = { tools: "tools", json_schema: "JSON schema", json_schema_with_tools: "schema with tools", vision: "images", reasoning_effort: "reasoning effort" };
 export default function Providers() {
   const q = useApi("/providers", 5000), admin = useAdmin(), { busy, run } = useAction();
-  const [edit, setEdit] = useState<Any>(null);
+  const [edit, setEdit] = useState<Any>(null), [drill, setDrill] = useState<Any>(null);
   const patch = (id: string, body: Any, msg: string) => run(id, async () => { await api(`/providers/${id}`, { method: "PATCH", body }); await q.reload(); }, msg);
   return (
     <Page title="Provider Intelligence" lead="Live health, circuit state, quota use and prices for each registered model.">
@@ -23,6 +23,13 @@ export default function Providers() {
             <p className="mt-3 text-xs text-muted">{compact(m.context_window)} token context. Supports {Object.keys(caps).filter((c) => m.capabilities[c]).map((c) => caps[c]).join(", ")}.</p>
             {admin && <div className="mt-4 flex gap-2"><Button small onClick={() => setEdit(m)}>Edit limits and price</Button><Button small variant="ghost" busy={busy === `r${m.id}`} onClick={() => run(`r${m.id}`, async () => { await api("/providers/reset", { body: { model_id: m.id } }); await q.reload(); }, "Circuit reset")}><RotateCcw className="size-3.5" />Reset circuit</Button></div>}
           </article>))}</div>
+        <Panel title="Circuit drill" hint="Runs the production circuit breaker on a throwaway key. No provider is called and real health is not changed.">
+          <Button busy={busy === "drill"} onClick={() => run("drill", async () => setDrill(await api("/providers/drill", { body: {} })))}>Run a circuit drill</Button>
+          {drill && <>
+            <p className="mt-4 text-sm text-muted">Opens when at least {drill.rules.min_requests} requests in {drill.rules.window_s} seconds were made and {pct(drill.rules.failure_threshold)} failed. Tries again after {drill.rules.open_s} seconds, one request at a time. Closes after {drill.rules.recovery_successes} successes. The drill skips the {drill.rules.open_s} second wait.</p>
+            <ol className="mt-3 divide-y text-sm">{(drill.steps as Any[]).map((x, i) => <li key={i} className="flex items-center justify-between gap-3 py-2"><span><span className="num mr-2 text-faint">{i + 1}</span>{x.event}{x.admitted === false && ": not allowed"}</span><Badge tone={x.state === "CLOSED" ? "neutral" : x.state === "OPEN" ? "bad" : "warn"}>{x.state}</Badge></li>)}</ol>
+          </>}
+        </Panel>
         <div className="grid items-start gap-5 xl:grid-cols-2">
           <Panel title="Circuit history" pad={false}>{d.events.length ? <Table label="Circuit history" rows={d.events as Any[]} rowKey={(e) => e.created_at + e.model_id} empty="" cols={[{ head: "When", cell: (e) => ago(e.created_at) }, { head: "Model", cell: (e) => <Provider name={e.model_id.split(":")[0]} model={e.model_id.split(":")[1]} /> }, { head: "Change", cell: (e) => `${e.from_state} to ${e.to_state}` }, { head: "Reason", cell: (e) => e.reason }]} /> : <Empty>No circuit has opened. Injected chaos failures do not count.</Empty>}</Panel>
           <Panel title="Price versions" hint="Past ledger entries keep the price they were charged at." pad={false}><Table label="Prices" rows={d.prices as Any[]} rowKey={(p) => p.id} empty="No prices." cols={[{ head: "Model", cell: (p) => p.model_id }, { head: "In / out per M", right: true, cell: (p) => `${usd(p.input_per_m_usd)} / ${usd(p.output_per_m_usd)}` }, { head: "From", className: "whitespace-nowrap", cell: (p) => p.effective_from.slice(0, 10) }, { head: "Source", className: "max-w-56 truncate", cell: (p) => <span title={p.source}>{p.source}</span> }]} /></Panel>
