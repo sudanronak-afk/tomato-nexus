@@ -96,6 +96,7 @@ class Api:
         for pat in ("cb:*", "cbw:*", "perf:*", "cool:*", "pq:*"):
             for k in r.scan_iter(pat):
                 r.delete(k)
+        r.incr("nexus:config_epoch")  # the gateway drops its short-lived copy of these values
 
     async def seen(self) -> list[dict]:
         return (await self.http.get(f"http://127.0.0.1:{FAKE}/_seen")).json()

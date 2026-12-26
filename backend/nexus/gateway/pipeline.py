@@ -138,7 +138,7 @@ class Gateway:
         self.providers: dict[str, Provider] = build_providers(self.client)
         self.state = State()
         self.local = LocalWindow()
-        self.snap: tuple[float, list[str], list[tuple]] | None = None
+        self.snap: tuple[float, list[str], list[tuple], str | None] | None = None
         self.emitter = Emitter()
         self.bg: set[asyncio.Task] = set()
         self.counters = {"requests": 0, "errors": 0, "rate_limiter_fallback": 0, "inflight_streams": 0}
@@ -253,10 +253,11 @@ class Gateway:
     async def _snapshot(self, models: list[dict]) -> list[tuple]:
         """Live health and quota of every model. Requests within 100 ms share one read, which matters only under load."""
         ids = [m["id"] for m in models]
-        if self.snap and self.snap[1] == ids and time.monotonic() - self.snap[0] < SNAPSHOT_TTL_S:
+        if self.snap and self.snap[1] == ids and self.snap[3] == self.state.epoch and time.monotonic() - self.snap[0] < SNAPSHOT_TTL_S:
             return self.snap[2]
+        epoch = self.state.epoch
         rows = await self._read_snapshot(models)
-        self.snap = (time.monotonic(), ids, rows)
+        self.snap = (time.monotonic(), ids, rows, epoch)
         return rows
 
     async def _read_snapshot(self, models: list[dict]) -> list[tuple]:
