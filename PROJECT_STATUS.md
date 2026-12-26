@@ -39,7 +39,7 @@ The platform is live at https://32-237-35-164.sslip.io on an AWS server and pass
 | Search for secrets in the whole Git history and the public JavaScript | Nothing found |
 | Only covered by automated tests, not on the live site | JSON repair, real provider outages, prompt promotion and rollback, Redis outage |
 | Gateway overhead on the live site | p95 25.7 ms over the first 77 requests, few at a time. 202 ms over 155 requests, after the acceptance test sent bursts of 12 and 20 at once. Target 50 ms |
-| Load test on the live server, simulated providers | p95 46 ms with 5 streams, 1,073 ms with 50. No errors |
+| Load test on the live server, simulated providers | p95 44 ms with 5 streams, 799 ms with 50 (1,073 ms before the speed work). No errors |
 | Evaluation, 14 items per variant | Prompt v2 14 of 14 on both models. Prompt v1 13 of 14 on Gemini and 12 of 14 on Groq |
 | GitHub Actions, CI | Passed |
 | Live provider check workflow (Compose stack) | Not run. Needs provider keys as repository secrets |
@@ -52,8 +52,7 @@ The platform is live at https://32-237-35-164.sslip.io on an AWS server and pass
 ## Known limits
 
 - Starting quality and latency values are assumptions until evaluations and live traffic replace them.
-- With 2 gateway processes the overhead target was missed on the test machine (p95 249 ms).
-- The live server has 2 shared cores and misses the 50-stream target (p95 1,073 ms). It meets it with 5 streams (p95 46 ms).
+- The live server has 2 shared cores and misses the 50-stream target (p95 799 ms). It meets it with 5 streams (p95 44 ms).
 - The live site is one machine at one address. The AWS free plan ends in June 2027, or earlier if its credit is used up.
 - The alternative on Render and Neon sleeps when idle, has no nightly backup and needs 16.4 s at p95 for 50 streams.
 - Rolling back a release does not undo its database migrations.

@@ -158,7 +158,7 @@ The suite starts the real services as separate processes and calls them over HTT
 ## Limits and next steps
 
 - Free provider quotas are small, about 100 requests a day for each Groq model. The gateway handles 50 streams at once, but the free providers will not.
-- The live server has 2 shared cores. It meets the 50 ms target with 5 streams at once and misses it with 50 (p95 1,073 ms, no errors). See [benchmarks](docs/benchmark-results.md#the-live-server-on-aws).
+- The live server has 2 shared cores. It meets the 50 ms target with 5 streams at once and misses it with 50 (p95 799 ms with the load generator on the same cores, no errors). See [benchmarks](docs/benchmark-results.md#the-live-server-on-aws).
 - The Compose deployment runs on one machine. If that machine stops, the service stops.
 - PII detection covers four identifier types in English, Hindi and Hinglish. It does not find names or postal addresses.
 - The cache's word check misses some true paraphrases. A miss costs a little money, while a wrong answer costs trust.

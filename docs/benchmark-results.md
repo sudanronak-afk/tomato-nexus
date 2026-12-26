@@ -53,15 +53,30 @@ The same comparison ran again on 2026-12-26 on the AWS server. Every variant got
 
 ## The live server on AWS
 
-Run on 2026-12-26 on the server that hosts the live site: an EC2 t3.small with 2 shared cores and 1.9 GB of memory in Sydney (ap-southeast-2), with 2 gateway processes. `scripts/bench-server.sh` started a separate copy with an empty database and simulated providers. The live site, the simulated providers and the load generator shared the same 2 cores, so a real visitor should see somewhat better numbers. **One and five users meet the target. Fifty do not.**
+Run on 2026-12-26 on the server that hosts the live site: an EC2 t3.small with 2 shared cores and 1.9 GB of memory in Sydney (ap-southeast-2), with 2 gateway containers behind Caddy. `scripts/bench-server.sh` started a separate copy with an empty database and simulated providers. The live site, the simulated providers and the load generator shared the same 2 cores, so a real visitor should see somewhat better numbers. **One and five users meet the target. Fifty do not.**
 
 | Clients | Duration | Requests | Errors | p50 | p95 | p99 |
 |---|---|---|---|---|---|---|
-| 1 | 25 s | 34 | 0 | 11.6 ms | **27.3 ms** | 103.7 ms |
-| 5 | 25 s | 197 | 0 | 13.5 ms | **46.0 ms** | 172.1 ms |
-| 50 | 40 s | 1,306 | 0 | 424.8 ms | 1,073.3 ms | 2,241.6 ms |
+| 1, older version | 25 s | 34 | 0 | 11.6 ms | **27.3 ms** | 103.7 ms |
+| 5, older version | 25 s | 197 | 0 | 13.5 ms | **46.0 ms** | 172.1 ms |
+| 5, current version | 30 s | 235 | 0 | 10.1 ms | **44.3 ms** | 104.6 ms |
+| 50, older version | 40 s | 1,306 | 0 | 424.8 ms | 1,073.3 ms | 2,241.6 ms |
+| 50, current version | 30 s | 1,199 | 0 | 230.0 ms | 798.7 ms | 1,285.7 ms |
 
-With 50 clients every stage slows down together, routing the most (p95 455 ms), because requests wait for a free core. More cores solve this: the 4-core machine above met the target with the same code.
+With 50 clients requests wait for a free core, and here the load generator and the simulated providers use the same cores.
+
+### What the current version changed
+
+The two versions were also compared on a 4-core development machine, with the platform limited to 2 cores and the load generator and simulated providers on the other 2. Each run had 50 clients for 25 seconds and no errors.
+
+| Version | p95 |
+|---|---|
+| Older version, 2 gateway processes | 101.5 ms |
+| Less work per request: shared health snapshot, embeddings only when a similar question arrives, database engine built once, fewer garbage collections | 43.4 ms |
+| Requests go to the least busy gateway | 42.8 ms |
+| Traces stored in batches by a low-priority worker | **31.5 ms** |
+
+So two cores of that machine meet the target when nothing else uses them. The live server's two cores are shared and weaker, and it has not met the target with 50 clients.
 
 ## The free no-card deployment
 
@@ -89,7 +104,7 @@ These shorter runs led to the current design.
 | Same | 2 | 249.1 ms |
 | Embedding skipped when no stored question has the same words | 3 | 30.3 ms |
 
-One process is not enough for 50 streams on this machine, because it uses a whole core. With 2 processes the target was missed, and the live server with 2 cores misses it too. The run at 30.3 ms lasted 20 seconds. We report the longer run at 41.7 ms as the result.
+One process is not enough for 50 streams on this machine, because it uses a whole core. With 2 processes that version missed the target. The run at 30.3 ms lasted 20 seconds. We report the longer run at 41.7 ms as the result.
 
 ## Repeat it
 

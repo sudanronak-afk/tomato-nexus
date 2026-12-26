@@ -75,11 +75,13 @@ A request is eligible only if it is a single question with no tools, personal da
 
 The second check does most of the work, because we measured opposite questions with high similarity: "open/closed on Sunday" 0.94, "Sunday/Monday" 0.93. On our list of 24 paraphrases and 34 look-alike questions, 19 paraphrases hit and no look-alike does. An unrecognised paraphrase is only a miss, which is safe. The embedding model is all-MiniLM-L6-v2, quantised to int8 and run inside the gateway, so no question is sent to an embedding service.
 
+The embedding is made only when a question with the same content words first arrives. Until then the entry keeps the question's text, which has already passed the personal-data check, and the text is cleared once the embedding exists.
+
 ## Traces
 
 `gateway memory queue → Redis Stream → worker → PostgreSQL`
 
-The gateway never waits. Delivery is **at most once** up to Redis and **at least once** after it. If Redis is down or the queue is full, events are dropped and counted in `nexus_trace_events_dropped`. We chose losing a trace over slowing a customer. Spending is never lost this way, because the ledger is written directly. The worker ignores duplicates, retries failures, and moves events it cannot store to `dead_letters`. Traces hold no message text.
+The gateway never waits. Delivery is **at most once** up to Redis and **at least once** after it. If Redis is down or the queue is full, events are dropped and counted in `nexus_trace_events_dropped`. We chose losing a trace over slowing a customer. Spending is never lost this way, because the ledger is written directly. The worker ignores duplicates, retries failures, stores traces in small batches, and moves events it cannot store to `dead_letters`. Traces hold no message text.
 
 ## Data model
 
