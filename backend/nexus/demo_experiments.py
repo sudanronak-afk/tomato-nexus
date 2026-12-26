@@ -18,8 +18,8 @@ async def main() -> None:
         for name, kind, control, candidate, pct in TESTS:
             made = await db.execute(text(
                 "INSERT INTO experiments (name, kind, team_id, control_model, candidate_model, traffic_pct, created_by) "
-                "SELECT :n, :k, t.id, :c, m.id, :p, 'setup' FROM teams t, provider_models m WHERE t.slug = 'refund-resolution' AND m.id = :m "
-                "AND NOT EXISTS (SELECT 1 FROM experiments e WHERE e.name = :n AND e.status = 'running') RETURNING id"),
+                "SELECT CAST(:n AS varchar), :k, t.id, :c, m.id, :p, 'setup' FROM teams t, provider_models m WHERE t.slug = 'refund-resolution' AND m.id = :m "
+                "AND NOT EXISTS (SELECT 1 FROM experiments e WHERE e.name = CAST(:n AS varchar) AND e.status = 'running') RETURNING id"),
                 {"n": name, "k": kind, "c": control, "m": candidate, "p": pct})
             print(name, "started" if made.first() else "unchanged")
     await bump_epoch()

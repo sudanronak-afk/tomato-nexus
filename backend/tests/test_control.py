@@ -260,6 +260,17 @@ async def test_circuit_drill_runs_a_full_cycle_and_leaves_health_alone(viewer):
     assert {m["id"]: m["circuit"] for m in (await viewer.get("/providers")).json()["models"]} == before
 
 
+async def test_demo_experiments_start_once(viewer, admin):
+    from nexus.demo_experiments import TESTS, main
+
+    await main()
+    await main()
+    mine = [e for e in (await viewer.get("/experiments")).json() if e["name"] in {t[0] for t in TESTS}]
+    assert sorted((e["kind"], e["team"], e["status"]) for e in mine) == [("ab", "Refund Resolution Agent", "running"), ("shadow", "Refund Resolution Agent", "running")]
+    for e in mine:
+        await admin.post(f"/experiments/{e['id']}/stop")
+
+
 # --- guardrail tester, cache, playground, MCP --------------------------------
 async def test_guardrail_tester_and_cache_admin(viewer, admin, api):
     r = (await viewer.post("/guardrails/test", json={"text": "PAN ABCPE1234F, call 98765 43210 about lottery", "blocked_topics": ["lottery"]})).json()
