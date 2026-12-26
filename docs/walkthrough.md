@@ -16,7 +16,7 @@ Each model has one circuit in Redis, shared by all gateway processes ([breaker.p
 2. **Open.** The model is skipped for 30 seconds without being called.
 3. **Half open.** One probe at a time is let through. Two successes close the circuit. One failure opens it again.
 
-Each step is one Lua script, so two processes cannot both send a probe. A 429 does not count as a failure: it starts a cooldown, because a busy provider is not a broken one. The `X-Tomato-Chaos` header fails a provider for one request only and never changes its circuit. To watch a full cycle, use **Run a circuit drill** on the Provider Intelligence page. It runs the same scripts on a throwaway key.
+Each step is one Lua script, so two processes cannot both send a probe. A 429 does not count as a failure: it starts a cooldown, because a busy provider is not a broken one. The `X-Tomato-Chaos` header fails a provider for one request only and never changes its circuit. To watch a full cycle, use **Run a circuit drill** on the Provider Health page. It runs the same scripts on a throwaway key.
 
 ## How do you stop the cache from serving a wrong answer?
 

@@ -12,7 +12,7 @@ export default function Evals() {
   const q = useApi("/evals", 4000), prompts = useApi<Any[]>("/prompts"), models = useApi("/providers"), admin = useAdmin(), { busy, run } = useAction();
   const [rid, setRid] = useState(""), [adding, setAdding] = useState(false), [ds, setDs] = useState<Any>(null);
   return (
-    <Page title="Evaluation Lab" lead="Compares prompt versions and models on labelled data. Accuracy comes from fixed rules, never from another model." actions={admin && <><Button onClick={() => setDs({})}>New dataset</Button><Button variant="primary" onClick={() => setAdding(true)}><Plus className="size-4" />New evaluation</Button></>}>
+    <Page title="Prompt & Model Tests" lead="Compares prompt versions and models on labelled data. Accuracy comes from fixed rules, never from another model." actions={admin && <><Button onClick={() => setDs({})}>New dataset</Button><Button variant="primary" onClick={() => setAdding(true)}><Plus className="size-4" />New evaluation</Button></>}>
       <Load q={q} height="h-96">{(d) => { const r = d.runs.find((x: Any) => x.id === rid) ?? d.runs[0]; return <>
         {r ? <div className="grid gap-5 lg:grid-cols-[270px_1fr]">
           <nav aria-label="Evaluation runs" className="space-y-1">{d.runs.map((x: Any) => <button key={x.id} type="button" aria-current={x.id === r.id} onClick={() => setRid(x.id)} className={cx("block w-full rounded-lg border px-3 py-2 text-left", x.id === r.id ? "bg-panel" : "border-transparent hover:bg-panel")}><span className="block truncate text-sm font-medium">{x.name}</span><span className="flex items-center gap-2 text-xs text-faint"><Badge tone={tone[x.status as "failed"]}>{x.status}</Badge>{ago(x.created_at)}</span></button>)}</nav>

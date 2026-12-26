@@ -8,10 +8,10 @@ import { FilterCtx, type Filters, Session } from "@/lib/session";
 import { Badge, Button, cx, Input, Segmented, Select } from "@/lib/ui";
 
 const nav = [
-  { group: "Operate", items: [["/overview", "Overview", LayoutDashboard], ["/gateway", "Gateway Explorer", Terminal], ["/traces", "Trace Explorer", Activity], ["/providers", "Provider Intelligence", Network], ["/routing", "Routing Policies", Route]] },
-  { group: "Govern", items: [["/teams", "Teams & API Keys", KeyRound], ["/finops", "AI FinOps", BadgeIndianRupee], ["/cache", "Semantic Cache", Database], ["/guardrails", "Guardrails & Privacy", ShieldCheck]] },
-  { group: "Improve", items: [["/prompts", "Prompt Registry", ScrollText], ["/evals", "Evaluation Lab", FlaskConical]] },
-  { group: "Apply", items: [["/agent", "Refund Agent", Bot], ["/intelligence", "MCP Intelligence", Blocks], ["/settings", "System Settings", Settings]] },
+  { group: "Monitor", items: [["/overview", "Overview", LayoutDashboard], ["/gateway", "Try the Gateway", Terminal], ["/traces", "Request Traces", Activity], ["/providers", "Provider Health", Network], ["/routing", "Model Routing", Route]] },
+  { group: "Control", items: [["/teams", "Teams & API Keys", KeyRound], ["/finops", "Budgets & Spend", BadgeIndianRupee], ["/cache", "Semantic Cache", Database], ["/guardrails", "Guardrails & Privacy", ShieldCheck]] },
+  { group: "Improve", items: [["/prompts", "Prompt Registry", ScrollText], ["/evals", "Prompt & Model Tests", FlaskConical]] },
+  { group: "Apps & system", items: [["/agent", "Refund Agent", Bot], ["/intelligence", "MCP Server", Blocks], ["/settings", "System Status", Settings]] },
 ] as const;
 const filtered: Record<string, ("team" | "provider")[]> = { "/overview": ["team", "provider"], "/traces": ["team", "provider"], "/finops": [], "/cache": [], "/guardrails": [] };
 

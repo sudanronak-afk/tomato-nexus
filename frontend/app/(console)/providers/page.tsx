@@ -11,7 +11,7 @@ export default function Providers() {
   const [edit, setEdit] = useState<Any>(null), [drill, setDrill] = useState<Any>(null);
   const patch = (id: string, body: Any, msg: string) => run(id, async () => { await api(`/providers/${id}`, { method: "PATCH", body }); await q.reload(); }, msg);
   return (
-    <Page title="Provider Intelligence" lead="Live health, circuit state, quota use and prices for each registered model.">
+    <Page title="Provider Health" lead="Live health, circuit state, quota use and prices for each registered model.">
       <Load q={q}>{(d) => <>
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{(d.models as Any[]).map((m) => (
           <article key={m.id} className="rounded-xl border bg-panel p-5">

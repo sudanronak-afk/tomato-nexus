@@ -20,7 +20,7 @@ export default function Routing() {
     return () => clearTimeout(h);
   }, [tid, policy, o, w]);
   return (
-    <Page title="Routing Policies" lead="Hard limits remove models that cannot serve a request. The policy then scores the rest. This page runs the live engine without calling a provider.">
+    <Page title="Model Routing" lead="Hard limits remove models that cannot serve a request. The policy then scores the rest. This page runs the live engine without calling a provider.">
       <div className="grid items-start gap-5 xl:grid-cols-[380px_1fr]">
         <Panel title="Request to route">
           <div className="space-y-4">

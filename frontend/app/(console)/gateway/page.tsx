@@ -36,7 +36,7 @@ export default function Gateway() {
   const esc = text.replaceAll("'", "'\\''").replaceAll("\n", " ");
   const curl = `curl -N $NEXUS_URL/v1/chat/completions \\\n  -H "Authorization: Bearer $NEXUS_API_KEY" \\\n  -H "Content-Type: application/json" \\\n${chaos ? `  -H "X-Tomato-Chaos: fail-provider=${chaos}" \\\n` : ""}  -d '${JSON.stringify({ model, stream, messages: [{ role: "user", content: "%%" }] }).replace("%%", JSON.stringify(esc).slice(1, -1))}'`;
   return (
-    <Page title="Gateway Explorer" lead="Send a real request through the gateway and see exactly how it was handled. Requests use the demo team's budget and the providers' free quota.">
+    <Page title="Try the Gateway" lead="Send a real request through the gateway and see exactly how it was handled. Requests use the demo team's budget and the providers' free quota.">
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel title="Request" actions={<div className="flex flex-wrap gap-1.5">{Object.entries(samples).map(([k, v]) => <Button key={k} small variant="ghost" onClick={() => { setText(v.text); setSchema(v.schema ?? ""); }}>{k}</Button>)}</div>}>
           <div className="space-y-4">

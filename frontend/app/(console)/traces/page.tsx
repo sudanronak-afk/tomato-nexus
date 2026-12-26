@@ -15,7 +15,7 @@ export default function Traces() {
   useEffect(() => { const t = setTimeout(() => setX((o) => ({ ...o, search: text.trim() })), 300); return () => clearTimeout(t); }, [text]);
   const pick = (k: "status" | "flag" | "traffic", label: string, options: Record<string, string>) => <Select aria-label={label} className="w-auto" value={x[k]} onChange={(e) => setX({ ...x, [k]: e.target.value })}><option value="">{label}</option>{Object.entries(options).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>;
   return (
-    <Page title="Trace Explorer" lead="Every gateway request, with its timeline, routing decision and cost. New requests appear within a few seconds.">
+    <Page title="Request Traces" lead="Every gateway request, with its timeline, routing decision and cost. New requests appear within a few seconds.">
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-64 flex-1"><Search className="absolute top-2.5 left-3 size-4 text-faint" /><Input aria-label="Search traces" placeholder="Request ID, model, team or error code" className="pl-9" value={text} onChange={(e) => setText(e.target.value)} /></div>
         {pick("status", "Any result", { ok: "Succeeded", rejected: "Rejected", error: "Failed" })}{pick("flag", "Any event", { fallback: "Fallback used", chaos: "Chaos test", cache: "Cache hit", pii: "PII redacted", repair: "JSON repair" })}{pick("traffic", "Any traffic", { live: "Live", eval: "Evaluation", shadow: "Shadow" })}

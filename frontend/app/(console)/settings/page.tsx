@@ -6,7 +6,7 @@ import { Badge, Load, Page, Panel, Stats, Table } from "@/lib/ui";
 export default function SettingsPage() {
   const q = useApi("/system", 8000), admin = useAdmin();
   return (
-    <Page title="System Settings" lead="Service health, the trace pipeline and the running configuration. Environment settings change with a redeploy; everything else changes on its own page.">
+    <Page title="System Status" lead="Service health, the trace pipeline and the running configuration. Environment settings change with a redeploy; everything else changes on its own page.">
       <Load q={q} height="h-96">{(d) => { const m = d.gateway_metrics; return <>
         <Panel title="Services"><ul className="flex flex-wrap gap-2">{Object.entries(d.services).map(([k, ok]) => <li key={k}><Badge dot tone={ok ? "good" : "bad"}>{k} {ok ? "running" : "not responding"}</Badge></li>)}</ul></Panel>
         <Stats items={[{ label: "Requests since gateway start", value: int(m.requests) }, { label: "Open streams", value: int(m.inflight_streams) }, { label: "Trace events sent", value: int(m.trace_events_sent) }, { label: "Trace events dropped", value: int(m.trace_events_dropped), tone: m.trace_events_dropped ? "bad" : undefined, note: "queue full or Redis down" }, { label: "Waiting for the worker", value: int(d.trace_stream.pending) }, { label: "Dead letters", value: int(d.dead_letters), tone: d.dead_letters ? "bad" : undefined, note: "events that could not be stored" }]} />

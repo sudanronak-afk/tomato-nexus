@@ -10,7 +10,7 @@ export default function Mcp() {
   const origin = typeof location === "undefined" ? "" : location.origin, cfg = JSON.stringify({ mcpServers: { "tomato-nexus": { type: "http", url: `${origin}/mcp/`, headers: { Authorization: "Bearer YOUR_MCP_TOKEN" } } } }, null, 2);
   const ask = (x: string) => run("ask", async () => { setAns(null); setAns(await api("/mcp/ask", { body: { question: x } })); });
   return (
-    <Page title="MCP Intelligence" lead="Five read-only tools expose platform data to any MCP client. They return usage and cost figures, never prompts, replies or keys.">
+    <Page title="MCP Server" lead="Five read-only tools expose platform data to any MCP client. They return usage and cost figures, never prompts, replies or keys.">
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel title="Ask about the platform" hint="A model answers through the gateway, using these tools for every fact.">
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(question); }}><Input aria-label="Question" value={question} minLength={3} maxLength={500} required onChange={(e) => setQ(e.target.value)} /><Button type="submit" variant="primary" busy={busy === "ask"}>Ask</Button></form>

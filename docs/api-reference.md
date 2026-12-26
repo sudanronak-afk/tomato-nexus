@@ -26,7 +26,7 @@ Supported fields: `model`, `messages` (text and `data:` images), `stream`, `stre
 
 | Header | Meaning |
 |---|---|
-| `X-Request-Id` | Finds the request in Trace Explorer |
+| `X-Request-Id` | Finds the request in Request Traces |
 | `X-Tomato-Provider`, `X-Tomato-Model` | Who answered |
 | `X-Tomato-Policy` | Routing policy used |
 | `X-Tomato-Cache` | Cache result |
