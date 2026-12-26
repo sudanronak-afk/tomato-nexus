@@ -193,3 +193,16 @@ async def test_background_jobs_leave_a_sleeping_database_alone(monkeypatch):
     assert w.quiet()
     w.touch()
     assert not w.quiet()
+
+
+async def test_evaluation_waits_when_the_gateway_restarts():
+    import httpx
+
+    from nexus.evals import runner
+
+    def refuse(request):
+        raise httpx.ConnectError("refused", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(refuse)) as c:
+        with pytest.raises(runner.QuotaPause):
+            await runner.call(c, {}, "run")

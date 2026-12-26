@@ -27,8 +27,11 @@ class QuotaPause(Exception):
 async def call(client: httpx.AsyncClient, body: dict, run_id) -> tuple[dict | None, httpx.Headers, float, str | None]:
     s = get_settings()
     t = time.perf_counter()
-    r = await client.post(f"{s.gateway_url}/v1/chat/completions", json=body, timeout=90, headers={
-        "Authorization": f"Bearer {s.internal_api_key}", "X-Tomato-Traffic": "eval", "X-Tomato-Cache": "no-store", "X-Tomato-Trace-Group": f"eval:{run_id}"})
+    try:
+        r = await client.post(f"{s.gateway_url}/v1/chat/completions", json=body, timeout=90, headers={
+            "Authorization": f"Bearer {s.internal_api_key}", "X-Tomato-Traffic": "eval", "X-Tomato-Cache": "no-store", "X-Tomato-Trace-Group": f"eval:{run_id}"})
+    except (httpx.NetworkError, httpx.RemoteProtocolError) as e:  # the gateway is restarting: finished items are kept
+        raise QuotaPause("gateway_unreachable") from e
     ms = (time.perf_counter() - t) * 1000
     if r.status_code == 200:
         return r.json(), r.headers, ms, None
