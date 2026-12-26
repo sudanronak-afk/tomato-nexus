@@ -131,6 +131,8 @@ make services   # PostgreSQL and Redis in Docker
 make test       # lint and the full backend suite
 ```
 
+Against a running site: `python3 scripts/acceptance.py https://your-site` checks each requirement with real providers, and `node scripts/pages.js https://your-site` opens every page.
+
 The suite starts the real services as separate processes and calls them over HTTP. Providers are replaced by servers that speak the Gemini and Groq wire formats, so tests are free and repeatable. The **Live provider check** workflow runs the same stack against the real providers. **Live site check** tests the public deployment, including a full refund conversation.
 
 ## Performance

@@ -12,6 +12,8 @@ The gateway replaces Indian phone numbers, emails, Aadhaar numbers and PANs with
 
 Not covered: names, postal addresses, other identity documents and text inside images.
 
+Requests with personal data are never cached. An answer to a request without any may be cached even if it mentions an email or phone number, because that is a public contact such as a help desk. Answers with an Aadhaar number or PAN are never cached.
+
 ## Keys and access
 
 - Team keys are random, shown once, and stored only as an HMAC-SHA256 hash with a secret pepper. They can be revoked.

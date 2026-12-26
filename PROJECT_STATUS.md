@@ -33,6 +33,11 @@ The platform is live at https://32-237-35-164.sslip.io on an AWS server and pass
 | Crash restart, backup and restore, release rollback | Rehearsed on the Compose stack |
 | 50 streams, overhead p95 | 41.7 ms with simulated providers. Target 50 ms |
 | [Live site check](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51990812168) | 23 of 23 passed on 2026-12-26, with real providers |
+| Acceptance test on the live site, real providers | All checks pass on 2026-12-26. The [first run](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51991832172) had 3 failures: two were a real cache defect, now fixed and [retested](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51993645766), and one was an error in the test itself |
+| A/B and shadow tests on the live site | [Both report real traffic](https://github.com/sudanronak-afk/tomato-nexus/actions/runs/51994481129), from 10 requests. That is too few to choose a winner |
+| All 14 pages, on a computer and a phone screen | No script error, failed request or sideways scrolling |
+| Search for secrets in the whole Git history and the public JavaScript | Nothing found |
+| Only covered by automated tests, not on the live site | JSON repair, real provider outages, prompt promotion and rollback, Redis outage |
 | Gateway overhead on the live site | p95 25.7 ms over the 77 requests stored so far, few at a time. Target 50 ms |
 | Load test on the live server, simulated providers | p95 46 ms with 5 streams, 1,073 ms with 50. No errors |
 | Evaluation, 14 items per variant | Prompt v2 14 of 14 on both models. Prompt v1 13 of 14 on Gemini and 12 of 14 on Groq |
