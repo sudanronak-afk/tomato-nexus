@@ -1,0 +1,40 @@
+name: Acceptance
+# Tests the brief's requirements on the public deployment. Run by hand: it uses about 50 real provider requests of the free daily quota.
+on:
+  workflow_dispatch:
+    inputs:
+      url: { description: Address of the deployment, default: "https://32-237-35-164.sslip.io" }
+      parts: { description: "Parts of scripts/acceptance.py, or empty for all", default: "" }
+permissions: { contents: read }
+env: { URL: "${{ inputs.url }}", PARTS: "${{ inputs.parts }}" }
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q openai
+      - run: python3 scripts/acceptance.py "$URL" $PARTS
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-audit --no-fund playwright && npx playwright install --with-deps chromium
+      - run: node scripts/pages.js "$URL" shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pages, path: shots, retention-days: 7 }
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Search the whole history for secrets
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact --no-banner
+      - name: Search the public pages for key shapes
+        run: |
+          curl -fsS "$URL/login" -o page.html
+          for f in $(grep -oE '/_next/static/[^"\\ ]+\.js' page.html | sort -u); do curl -fsS "$URL$f"; done > bundle.js
+          wc -c bundle.js; ! grep -oE 'AIza[0-9A-Za-z_-]{30}|gsk_[0-9A-Za-z]{30}|tmt_(live|sys)_[0-9a-f]{20}|mcp_[0-9a-f]{20}' page.html bundle.js
