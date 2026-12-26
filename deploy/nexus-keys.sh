@@ -5,11 +5,12 @@ set -euo pipefail
 [ "$(id -u)" = 0 ] || exec sudo "$0"
 cd "${NEXUS_DIR:-/opt/tomato-nexus}"
 ask() {  # name, variable, pattern, start of a key; the key is not shown and does not reach the shell history
-  local v note=""
+  local v half why note=""
   grep -q "^$2=." .env && note=", or only Enter to keep the saved one"
   while :; do
     read -rsp "Paste the $1 key and press Enter (nothing will appear$note): " v; echo
     v="${v//[[:space:]]/}"
+    half="${v:0:$((${#v} / 2))}"; [ "$v" = "$half$half" ] && v="$half"  # pasted twice
     [ -z "$v" ] && [ -n "$note" ] && { echo "Kept the saved $1 key."; return; }
     if [[ "$v" =~ $3 ]]; then  # finds the key inside a pasted NAME=key line or quotation marks
       env "$2=${BASH_REMATCH[0]}" ./deploy/setup.sh >/dev/null
