@@ -4,7 +4,7 @@
 |---|---|---|
 | Where | [Render](https://render.com) web service and [Neon](https://neon.com) database | Any Linux machine with Docker |
 | Always on | Awake from 6 AM to 2 AM India time until January 31. Asleep in between | Yes |
-| 50 streams under 50 ms overhead | No | Yes, with 4 cores |
+| 50 streams under 50 ms overhead | No | Yes with 4 cores. No with 2 |
 | Files | `render.yaml`, `deploy/free/` | `compose.yaml`, `deploy/` |
 
 ## Free, without a payment card
@@ -35,7 +35,26 @@ All services run in one process here (`nexus/allinone.py`) with a private Redis.
 
 Everything runs on one Linux machine with Docker Compose. Use at least 2 cores and 4 GB of memory, and 4 cores to repeat the benchmark.
 
-### First installation
+### On AWS, as the live site runs
+
+The live site is one EC2 t3.small in Sydney on the AWS free plan, where usage is taken from the free credit and nothing is charged.
+
+1. Launch an instance with Ubuntu 26.04 (x86), type t3.small and a 25 GB gp3 disk. Allow HTTP and HTTPS from anywhere. Allow SSH only from the EC2 Instance Connect range of the region.
+2. Under **Advanced details**, **User data**, enter:
+
+   ```bash
+   #!/bin/bash
+   curl -fsSL https://raw.githubusercontent.com/sudanronak-afk/tomato-nexus/main/deploy/server-init.sh -o /root/server-init.sh
+   bash /root/server-init.sh > /var/log/nexus-init.log 2>&1
+   ```
+
+3. Attach an Elastic IP address straight after the launch, so that the address survives a stop.
+4. After about 5 minutes `/var/log/nexus-init.log` shows the address, `https://<ip-with-dashes>.sslip.io`. [sslip.io](https://sslip.io) is a free name service that turns such a name into the IP address.
+5. Open EC2 Instance Connect and run `sudo nexus-keys`. It asks for the Gemini and Groq keys without showing them and restarts the services.
+
+To update: `cd /opt/tomato-nexus && sudo git pull && sudo docker compose build && sudo docker compose up -d`. The administrator password: `sudo grep ADMIN_ /opt/tomato-nexus/.env`. To measure speed without touching the live data: `sudo ./scripts/bench-server.sh 50 40 2`.
+
+### First installation on another machine
 
 1. Create an Ubuntu 24.04 machine. Open ports 80 and 443 to everyone, and port 22 for SSH.
 2. Point a host name at its address. A free one from [DuckDNS](https://www.duckdns.org) works.

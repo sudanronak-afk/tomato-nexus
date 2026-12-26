@@ -49,6 +49,18 @@ Run on the live site on 2026-12-26 with the labelled refund dataset. Each varian
 
 Prompt v2 made no mistake on either model and cost 30 to 45% more, because it is longer. With only 14 items, a difference of one or two answers may be chance. Gemini was overloaded during part of the run, which explains its slow answers and made the run pause and resume. The full run is in the dashboard under **Evaluation Lab**.
 
+## The live server on AWS
+
+Run on 2026-12-26 on the server that hosts the live site: an EC2 t3.small with 2 shared cores and 1.9 GB of memory in Sydney (ap-southeast-2), with 2 gateway processes. `scripts/bench-server.sh` started a separate copy with an empty database and simulated providers. The live site, the simulated providers and the load generator shared the same 2 cores, so a real visitor should see somewhat better numbers. **One and five users meet the target. Fifty do not.**
+
+| Clients | Duration | Requests | Errors | p50 | p95 | p99 |
+|---|---|---|---|---|---|---|
+| 1 | 25 s | 34 | 0 | 11.6 ms | **27.3 ms** | 103.7 ms |
+| 5 | 25 s | 197 | 0 | 13.5 ms | **46.0 ms** | 172.1 ms |
+| 50 | 40 s | 1,306 | 0 | 424.8 ms | 1,073.3 ms | 2,241.6 ms |
+
+With 50 clients every stage slows down together, routing the most (p95 455 ms), because requests wait for a free core. More cores solve this: the 4-core machine above met the target with the same code.
+
 ## The free no-card deployment
 
 This test ran the single container from `deploy/free` with its real limits, 0.1 CPU and 512 MB, on the same machine. **It misses the target at 50 streams.**
@@ -75,7 +87,7 @@ These shorter runs led to the current design.
 | Same | 2 | 249.1 ms |
 | Embedding skipped when no stored question has the same words | 3 | 30.3 ms |
 
-One process is not enough for 50 streams on this machine, because it uses a whole core. With 2 processes the target was missed, so a server with 2 cores will probably miss it too. The run at 30.3 ms lasted 20 seconds. We report the longer run at 41.7 ms as the result.
+One process is not enough for 50 streams on this machine, because it uses a whole core. With 2 processes the target was missed, and the live server with 2 cores misses it too. The run at 30.3 ms lasted 20 seconds. We report the longer run at 41.7 ms as the result.
 
 ## Repeat it
 
